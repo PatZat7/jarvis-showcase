@@ -1,0 +1,2640 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claudeos-token" content="showcase">
+<meta name="claudeos-boot" content="showcase">
+<title>JARVIS — claudeos showcase</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@200;300;400;500&family=JetBrains+Mono:wght@300;400;500&family=Zen+Kaku+Gothic+New:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: dark;
+    /* ── JARVIS console tokens (from the Claude Design "JARVIS Console" reference) ── */
+    --bg: #0c0d0f;
+    --panel: #101216;
+    --panel-2: #14161b;
+    --ink: #e7ecf0;
+    --ink-hi: #eef2f5;
+    --muted: #8b929a;
+    --dim: #6b737c;
+    --faint: #565e67;
+    --ghost: #4a5158;
+    --shadow-ink: #3d444b;
+    --line: rgba(231, 236, 240, 0.08);
+    --line-2: rgba(231, 236, 240, 0.18);
+    /* adjustable accent — the CORE hue. JS stamps --accent-h/--accent-rgb from the
+       persisted choice; defaults are the original claudeos lime. */
+    --accent-h: 84;
+    --accent-s: 71%;
+    --accent-l: 55%;
+    --accent: hsl(var(--accent-h) var(--accent-s) var(--accent-l));
+    --accent-rgb: 163, 230, 53;
+    --accent-dk: hsl(var(--accent-h) 68% 37%);
+    --lime: var(--accent);
+    --lime-dk: var(--accent-dk);
+    --on-lime: #0c0d0f;
+    --glow: rgba(var(--accent-rgb), 0.38);
+    /* semantic — fixed, so operator color never changes meaning */
+    --fire: #e0472b;      /* 断絶 — severed / danger */
+    --fire-ink: #e0472b;
+    --ice: #4fc3f7;       /* info / open */
+    --bolt: #ffd60a;      /* awaiting-input */
+    --on-bolt: #0c0d0f;
+    /* data marks only, never text */
+    --s-input: #3987e5;
+    --s-output: #3fd68f;
+    --s-cwrite: #d55181;
+    --s-cread: #c98500;
+    --ink-2: var(--muted);
+    /* type — Archivo display + JetBrains Mono data + Zen Kaku accents, with
+       system fallbacks so an offline boot still lays out correctly */
+    --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --sans: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --jp: "Zen Kaku Gothic New", "Yu Gothic", "Meiryo", sans-serif;
+    --fs-2xs: 0.5625rem;
+    --fs-xs: 0.625rem;
+    --fs-sm: 0.6875rem;
+    --fs-md: 0.75rem;
+    --fs-base: 0.8125rem;
+    --fs-lg: 0.875rem;
+    --fs-xl: 0.9375rem;
+    --track: 0.22em;
+    --track-wide: 0.3em;
+    --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+    --space-5: 20px; --space-6: 24px; --space-8: 32px;
+    --radius-xs: 2px; --radius-sm: 4px; --radius-pill: 999px;
+    --dur-fast: 0.15s; --dur: 0.25s;
+    --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --z-sticky: 10;
+    --z-toast: 100;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; color: var(--ink);
+    background: radial-gradient(120% 90% at 34% 52%, #101216 0%, #0c0d0f 55%, #0a0b0d 100%);
+    font-family: var(--sans); font-weight: 300; font-size: var(--fs-base); line-height: 1.5;
+    overflow: hidden; -webkit-font-smoothing: antialiased;
+  }
+  /* film-grain wash — one static layer, never animated */
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: 0.045; z-index: 40;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  button { font: inherit; color: inherit; }
+  ::selection { background: rgba(var(--accent-rgb), 0.28); }
+  :focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-xs); }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes blinkDot { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+  @keyframes rise { from { transform: translateY(110%); } to { transform: translateY(0); } }
+
+  .app { position: fixed; inset: 0; }
+  #content { display: contents; }
+  #content[hidden] { display: none; }
+  /* the orbital field — one full-stage canvas behind everything */
+  #avatar-orb { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* ============ header — the wordmark owns the top-left ============ */
+  .topbar { position: absolute; top: 40px; left: 56px; z-index: 5; pointer-events: none; }
+  .topbar .kicker { font-family: var(--mono); font-size: 10px; letter-spacing: 0.34em; color: var(--dim); }
+  .topbar h1 {
+    margin: 8px 0 0; font-weight: 200; font-size: clamp(40px, 5vw, 76px);
+    letter-spacing: 0.26em; line-height: 1; color: var(--ink-hi); font-family: var(--sans);
+  }
+  .topbar .subline { margin-top: 10px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .topbar .jp { font-family: var(--jp); font-weight: 300; font-size: 12px; letter-spacing: 0.42em; color: var(--dim); }
+  .topbar .tagline { font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; color: var(--ghost); text-transform: uppercase; }
+  /* fleet key figures — one honest mono line under the wordmark */
+  .kpis { margin-top: 14px; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.18em; color: var(--faint); line-height: 2; max-width: 520px; pointer-events: auto; }
+  .kpis .loud { color: var(--bolt); }
+  .kpis b { color: var(--muted); font-weight: 400; }
+
+  /* connection pill + snapshot age — small, top-right of the wordmark block */
+  .statusline { margin-top: 8px; display: flex; gap: 16px; align-items: center; pointer-events: auto; }
+  .conn { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; color: var(--dim); text-transform: uppercase; }
+  .conn .cdot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
+  .conn.live { color: var(--accent); }
+  .conn.live .cdot { background: var(--accent); box-shadow: 0 0 8px var(--glow); }
+  .conn.stale, .conn.reconnecting { color: var(--bolt); }
+  .conn.stale .cdot, .conn.reconnecting .cdot { background: var(--bolt); border-radius: 1px; }
+  .snap-age { font-family: var(--mono); font-size: 9px; letter-spacing: 0.16em; color: var(--ghost); }
+  .jstate { font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; color: var(--faint); text-transform: uppercase; }
+
+  /* ============ left vertical rail — 接続 ============ */
+  .vrail {
+    position: absolute; left: 66px; top: 260px; bottom: 220px; z-index: 4;
+    display: flex; flex-direction: column; justify-content: space-between; align-items: center; pointer-events: none;
+  }
+  .vrail .vtop { writing-mode: vertical-rl; font-family: var(--jp); font-weight: 300; font-size: 11px; letter-spacing: 0.55em; color: var(--faint); }
+  .vrail .vline { width: 1px; flex: 1; margin: 18px 0; background: var(--line); }
+  .vrail .vclock { writing-mode: vertical-rl; font-family: var(--mono); font-size: 9px; letter-spacing: 0.32em; color: var(--shadow-ink); }
+
+  /* ============ orbital index — right column: sessions + waiting ============ */
+  .oindex {
+    position: absolute; right: 56px; top: 52px; bottom: 210px; z-index: 6; width: 248px;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .oindex .oi-head {
+    font-family: var(--mono); font-size: 9px; letter-spacing: 0.3em; color: var(--ghost);
+    padding-bottom: 10px; display: flex; justify-content: space-between; flex: none;
+  }
+  .oindex .oi-head .jp { font-family: var(--jp); letter-spacing: 0.3em; }
+  #fleetdex { overflow-y: auto; scrollbar-width: none; min-height: 0; }
+  #fleetdex::-webkit-scrollbar { display: none; }
+  .dex-row {
+    all: unset; cursor: pointer; display: block; width: 100%; box-sizing: border-box;
+    padding: 10px 10px 10px 14px; margin-bottom: 2px;
+    border-left: 1px solid var(--line-2);
+  }
+  .dex-row:hover { background: rgba(231, 236, 240, 0.04); }
+  .dex-row.top { border-left-color: rgba(var(--accent-rgb), 0.65); background: rgba(231, 236, 240, 0.03); }
+  .dex-row.waiting { border-left-color: var(--bolt); }
+  .dex-row .r1 { display: flex; align-items: center; gap: 9px; }
+  .dex-row .dx-idx { font-family: var(--mono); font-size: 9px; color: var(--faint); flex: none; }
+  .dex-row .dx-name { font-size: 12px; font-weight: 400; letter-spacing: 0.12em; color: #dfe5ea; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+  .dex-row .dx-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+  .dex-row .r2 { display: flex; justify-content: space-between; gap: 8px; margin-top: 5px; font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.18em; color: var(--faint); }
+  .dex-row .r2 .jp { font-family: var(--jp); }
+  .dex-empty { font-family: var(--mono); font-size: 9.5px; color: var(--ghost); line-height: 1.9; padding: 6px 0 6px 14px; }
+  .oindex .keys {
+    margin-top: 14px; flex: none; font-family: var(--mono); font-size: 8.5px;
+    letter-spacing: 0.16em; color: var(--shadow-ink); line-height: 1.9;
+  }
+  /* waiting on you — items that breach the perimeter */
+  .rail { margin-top: 18px; flex: none; }
+  .rail h2 { font-family: var(--mono); font-size: 9px; letter-spacing: 0.3em; color: var(--ghost); font-weight: 400; margin: 0 0 8px; display: flex; justify-content: space-between; }
+  .rail.loud h2 { color: var(--bolt); }
+  .rail h2 .jp { font-family: var(--jp); letter-spacing: 0.3em; }
+  .rail .empty-note { font-family: var(--mono); font-size: 9px; color: var(--shadow-ink); letter-spacing: 0.12em; }
+  .rail-item {
+    all: unset; cursor: pointer; display: flex; align-items: baseline; gap: 8px; width: 100%; box-sizing: border-box;
+    border-left: 1px solid var(--bolt); padding: 7px 8px 7px 12px; margin-bottom: 2px;
+    font-family: var(--mono); font-size: 10px; color: var(--bolt); letter-spacing: 0.1em;
+  }
+  .rail-item:hover { background: rgba(255, 214, 10, 0.07); }
+  .rail-item .rname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+  .rail-item .when { color: rgba(255, 214, 10, 0.65); flex: none; }
+
+  /* ============ dialogue field — the exchange, editorial, no bubbles ============ */
+  .dialogue {
+    position: absolute; left: 50%; right: 330px; top: 170px; bottom: 210px; z-index: 5;
+    overflow-y: auto; overflow-x: hidden; scrollbar-width: none; padding-right: 8px;
+  }
+  .dialogue::-webkit-scrollbar { display: none; }
+  .cap-heard { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 30px; max-width: 520px; animation: fadeUp 0.4s both; }
+  .cap-heard .cap-k, .cap-jarvis .cap-k {
+    display: block; font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.26em;
+    color: var(--ghost); margin-bottom: 6px; text-transform: uppercase;
+  }
+  .cap-jarvis { font-family: var(--sans); font-weight: 300; font-size: 17px; line-height: 1.7; color: #aeb6be; max-width: 560px; animation: fadeUp 0.4s both; text-wrap: pretty; }
+  .cap-jarvis .cap-k { color: var(--accent); border-bottom: 1px solid var(--line); padding-bottom: 9px; margin-bottom: 16px; max-width: 560px; }
+  .cap-jarvis .cap-k .jp { font-family: var(--jp); color: var(--dim); margin-left: 10px; letter-spacing: 0.24em; }
+  .cap-line { font-family: var(--mono); font-size: 9px; letter-spacing: 0.22em; color: var(--faint); margin-top: 14px; }
+  .cap-line.err { color: var(--fire); letter-spacing: 0.1em; }
+  .caption.dim { opacity: 0.5; transition: opacity 0.6s var(--ease-out); }
+  /* empty field */
+  .field-empty { max-width: 480px; margin-top: 6vh; animation: fadeUp 0.8s both; }
+  .field-empty .jp { font-family: var(--jp); font-weight: 300; font-size: 15px; letter-spacing: 0.5em; color: var(--faint); margin-bottom: 16px; }
+  .field-empty .big { font-weight: 200; font-size: clamp(22px, 2.2vw, 32px); line-height: 1.4; color: #9aa2ab; text-wrap: pretty; }
+  .field-empty .truth { margin-top: 24px; font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; color: var(--shadow-ink); line-height: 2.1; }
+
+  /* ============ command band — address the core ============ */
+  .command { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: min(700px, 62vw); z-index: 7; }
+  .command .targetline {
+    display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 9px;
+    font-family: var(--mono); font-size: 9px; letter-spacing: 0.18em; color: var(--dim);
+  }
+  .command .targetline .note { color: #dfe5ea; }
+  .command .targetline .note:empty { display: none; }
+  .listenline { font-family: var(--mono); font-size: 9px; letter-spacing: 0.18em; color: #dfe5ea; margin-bottom: 8px; display: none; align-items: center; gap: 8px; }
+  body.is-listening .listenline { display: flex; }
+  .listenline .ldot { width: 5px; height: 5px; border-radius: 50%; background: var(--fire); animation: blinkDot 1.2s infinite; }
+  .cmdline { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid rgba(231, 236, 240, 0.22); padding: 10px 2px; }
+  .cmdline .arrow { color: var(--accent); font-weight: 300; font-size: 15px; flex: none; }
+  .cmdline textarea {
+    flex: 1; min-width: 0; resize: none; max-height: 96px; background: none; border: none;
+    color: var(--ink-hi); font-family: var(--sans); font-weight: 300; font-size: 16px;
+    letter-spacing: 0.02em; padding: 2px 0; line-height: 1.4;
+  }
+  .cmdline textarea::placeholder { color: var(--ghost); }
+  .cmdline textarea:focus { outline: none; }
+  .btn.primary, .cmdline .ask {
+    all: unset; cursor: pointer; font-family: var(--mono); font-size: 10px; letter-spacing: 0.26em;
+    color: #dfe5ea; padding: 4px 2px; flex: none;
+  }
+  .cmdline .ask:hover { color: #fff; }
+  .cmdrow { display: flex; gap: 24px; margin-top: 12px; justify-content: center; flex-wrap: wrap; }
+  .cmdrow button, .baytabs button {
+    all: unset; cursor: pointer; font-family: var(--mono); font-size: 9px; letter-spacing: 0.22em;
+    color: var(--faint); display: inline-flex; gap: 7px; align-items: baseline; text-transform: uppercase;
+  }
+  .cmdrow button:hover, .baytabs button:hover { color: var(--ink-hi); }
+  .cmdrow button[aria-pressed="true"], .baytabs button[aria-selected="true"] { color: var(--accent); }
+  .cmdrow button .k, .baytabs button .n { font-size: 7.5px; color: var(--shadow-ink); letter-spacing: 0.1em; }
+  .baytabs { display: contents; }
+  #mic-btn.listening { color: var(--bolt); }
+  .voice-name { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.16em; color: var(--ghost); cursor: help; }
+  .voice-select {
+    background: var(--bg); color: var(--muted); border: 1px solid var(--line-2);
+    border-radius: var(--radius-xs); font-family: var(--mono); font-size: var(--fs-xs); padding: 3px 6px; max-width: 160px;
+  }
+  .note { font-family: var(--mono); font-size: 9px; letter-spacing: 0.14em; color: var(--faint); flex-basis: 100%; text-align: center; }
+  .note:empty { display: none; }
+
+  /* ============ CORE color popover ============ */
+  .core-pop[hidden] { display: none; }
+  .core-pop {
+    position: absolute; bottom: 108px; left: 50%; transform: translateX(-50%); z-index: 9;
+    background: rgba(12, 13, 15, 0.96); border: 1px solid var(--line-2);
+    padding: 16px; display: flex; flex-direction: column; gap: 12px; width: 280px;
+  }
+  .core-pop .cp-title { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.26em; color: var(--ghost); text-transform: uppercase; display: flex; justify-content: space-between; }
+  .core-pop .cp-title .jp { font-family: var(--jp); letter-spacing: 0.3em; }
+  .core-sw { display: flex; gap: 10px; justify-content: space-between; }
+  .core-sw button {
+    width: 26px; height: 26px; border-radius: 50%; cursor: pointer; border: 1px solid transparent;
+    background: hsl(var(--h) 71% 55%); padding: 0;
+  }
+  .core-sw button[aria-pressed="true"] { border-color: var(--ink-hi); box-shadow: 0 0 0 3px rgba(231, 236, 240, 0.1); }
+  .core-sw button:hover { border-color: var(--line-2); }
+  .core-pop input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+  /* ============ systems bay — right drawer, styled like the memory panel ============ */
+  .bay[hidden] { display: none; }
+  .bay {
+    position: absolute; right: 56px; top: 150px; bottom: 200px; width: min(560px, 46vw); z-index: 8;
+    background: rgba(12, 13, 15, 0.95); border-left: 1px solid rgba(231, 236, 240, 0.14);
+    display: flex; flex-direction: column; animation: fadeUp 0.3s both;
+  }
+  .bay-head { display: flex; align-items: baseline; gap: 12px; padding: 18px 20px 12px 24px; flex: none; }
+  .bay-head h2 { font-family: var(--jp); font-size: 13px; letter-spacing: 0.4em; color: #dfe5ea; font-weight: 300; margin: 0; }
+  .bay-head .count { font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.18em; color: var(--faint); }
+  .bay-head .spacer { flex: 1; }
+  .iconbtn {
+    all: unset; cursor: pointer; font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; color: var(--faint);
+  }
+  .iconbtn:hover:not(:disabled) { color: var(--ink-hi); }
+  .iconbtn[aria-pressed="true"] { color: var(--accent); }
+  .bay-pane { flex: 1; overflow-y: auto; min-height: 0; scrollbar-width: none; padding: 0 12px 18px 24px; }
+  .bay-pane::-webkit-scrollbar { display: none; }
+  .bay-pane[hidden] { display: none; }
+
+  /* panels inside the bay keep their hairline voice */
+  .panel { background: transparent; border: none; }
+  section { margin: 0; }
+  .panel-head { display: flex; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .panel-head h2 { font-size: var(--fs-sm); font-weight: 400; margin: 0; font-family: var(--mono); letter-spacing: var(--track); text-transform: uppercase; }
+  .panel-head .count { font-family: var(--mono); font-size: var(--fs-sm); color: var(--faint); }
+
+  /* mission board rows */
+  .session { padding: var(--space-3) 0; border-top: 1px solid var(--line); transition: background var(--dur-fast) var(--ease-out); }
+  .session:first-child { border-top: none; }
+  .session:hover { background: rgba(231, 236, 240, 0.02); }
+  .session.flash { background: rgba(var(--accent-rgb), 0.1); }
+  .s-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .s-name { font-size: var(--fs-base); font-weight: 400; letter-spacing: 0.08em; margin: 0; font-family: var(--mono); }
+  .s-when { margin-left: auto; font-family: var(--mono); font-size: var(--fs-sm); color: var(--ghost); white-space: nowrap; }
+  .status { display: inline-flex; align-items: center; gap: 6px; flex: none; font-family: var(--mono); font-size: var(--fs-xs); letter-spacing: 0.07em; text-transform: uppercase; }
+  .status .dot { width: 8px; height: 8px; flex: none; }
+  .status.st-working { color: var(--accent); }
+  .status.st-working .dot { background: var(--accent); border-radius: 50%; box-shadow: 0 0 8px var(--glow); }
+  .status.st-open { color: var(--ice); }
+  .status.st-open .dot { background: transparent; border: 2px solid var(--ice); border-radius: 50%; width: 7px; height: 7px; }
+  .status.st-idle { color: var(--dim); }
+  .status.st-idle .dot { background: var(--dim); border-radius: 1px; }
+  .status.st-stale { color: var(--ghost); }
+  .status.st-stale .dot { background: var(--ghost); height: 3px; border-radius: 1px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .status.st-working .dot { animation: pulse 1.8s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: 0.3; } }
+    .boot-orbits .b { animation: blinkDot 1.6s infinite; }
+  }
+  .chip {
+    font-family: var(--mono); font-size: var(--fs-xs); border: 1px solid var(--line);
+    border-radius: var(--radius-xs); padding: 1px 7px; color: var(--dim); background: transparent; white-space: nowrap;
+  }
+  .chip.live { border-color: rgba(var(--accent-rgb), 0.4); color: var(--accent); }
+  a.chip.ticket { border-color: rgba(79, 195, 247, 0.45); color: var(--ice); text-decoration: none; }
+  a.chip.ticket:hover { background: rgba(79, 195, 247, 0.1); }
+  .chip.agent { text-transform: uppercase; letter-spacing: 0.06em; font-size: 8.5px; padding: 1px 6px; }
+  .chip.agent-claude { border-color: rgba(var(--accent-rgb), 0.35); color: var(--accent); }
+  .chip.agent-codex { border-color: rgba(79, 195, 247, 0.4); color: var(--ice); }
+  .chip.agent-kimi { border-color: rgba(213, 81, 129, 0.45); color: var(--s-cwrite); }
+  .agent-filter { display: flex; gap: 6px; align-items: center; padding: 8px 0; flex-wrap: wrap; }
+  .agent-filter .af-chip {
+    font-family: var(--mono); font-size: var(--fs-xs); border: 1px solid var(--line); border-radius: 999px;
+    padding: 2px 10px; color: var(--dim); background: transparent; cursor: pointer; white-space: nowrap;
+  }
+  .agent-filter .af-chip:hover { border-color: var(--line-2); color: var(--ink); }
+  .agent-filter .af-chip.on { border-color: rgba(var(--accent-rgb), 0.45); color: var(--accent); }
+  .agent-filter .af-chip .n { opacity: 0.75; margin-left: 5px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    font-family: var(--mono); font-size: var(--fs-xs); border-radius: var(--radius-xs); padding: 1px 7px;
+    border: 1px solid var(--line); color: var(--dim); cursor: default;
+  }
+  .badge.warn { color: var(--bolt); border-color: rgba(255, 214, 10, 0.35); }
+  .badge.crit { color: var(--fire); border-color: rgba(224, 71, 43, 0.5); }
+  .badge.info { color: var(--ice); border-color: rgba(79, 195, 247, 0.3); }
+  .badge.loud { color: var(--on-bolt); background: var(--bolt); border-color: var(--bolt); font-weight: 700; }
+  .s-goal { margin: 7px 0 0; font-size: var(--fs-base); color: var(--ink); display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+  .s-goal .g-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .s-goal .g-status { color: var(--dim); font-size: var(--fs-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 40%; }
+  .tag {
+    flex: none; font-family: var(--mono); font-size: var(--fs-2xs); letter-spacing: var(--track); text-transform: uppercase;
+    border-radius: var(--radius-xs); padding: 1px 6px; color: var(--dim); border: 1px solid var(--line);
+  }
+  .tag.jarvis { color: var(--accent); border-color: rgba(var(--accent-rgb), 0.4); }
+  .s-last { margin: 5px 0 0; font-family: var(--mono); font-size: var(--fs-sm); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .s-last .pr { color: var(--accent); }
+  .s-foot { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; margin-top: var(--space-2); font-family: var(--mono); font-size: var(--fs-sm); color: var(--dim); }
+  .s-foot .grow { flex: 1; }
+  .ctx { display: inline-flex; align-items: center; gap: 6px; }
+  .ctx .track { width: 64px; height: 4px; border-radius: 2px; background: rgba(231,236,240,0.06); border: 1px solid var(--line); overflow: hidden; }
+  .ctx .fill { height: 100%; display: block; background: var(--accent-dk); }
+  .ctx.hot { color: var(--fire); }
+  .ctx.hot .fill { background: var(--fire); }
+  .ctx.unknown { color: var(--bolt); }
+  .ctx.unknown .fill { background: var(--bolt); opacity: 0.7; }
+  .repo-line { color: var(--dim); }
+  .repo-line .br { color: var(--ice); }
+  .btn {
+    background: transparent; border: 1px solid var(--line-2); border-radius: var(--radius-xs);
+    color: var(--dim); font-size: var(--fs-md); font-family: var(--mono); padding: 3px 12px; cursor: pointer;
+    transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--ink); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.busy { cursor: wait; }
+  .nudge-editor { margin-top: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+  .nudge-editor textarea {
+    width: 100%; min-height: 64px; resize: vertical; background: rgba(231,236,240,0.03); color: var(--ink);
+    border: 1px solid var(--line-2); border-radius: var(--radius-xs); padding: 8px 10px; font-family: var(--mono); font-size: var(--fs-base);
+  }
+  .nudge-editor textarea::placeholder { color: var(--ghost); }
+  .nudge-editor .row { display: flex; gap: var(--space-2); align-items: center; }
+  .nudge-editor .row .btn.primary { border: 1px solid var(--accent); color: var(--accent); padding: 3px 12px; letter-spacing: 0.1em; font-size: var(--fs-md); }
+  .nudge-editor .hint { font-size: var(--fs-sm); color: var(--ghost); font-family: var(--mono); }
+  .nudge-result {
+    margin-top: var(--space-3); background: rgba(231,236,240,0.03); border: 1px solid var(--line);
+    border-radius: var(--radius-xs); padding: 9px 12px; font-size: var(--fs-md); color: var(--muted);
+    max-height: 130px; overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+  }
+  .nudge-result .nr-head { display: flex; gap: var(--space-2); align-items: center; color: var(--accent); font-family: var(--mono); font-size: var(--fs-xs); margin-bottom: 4px; }
+  .nudge-err { margin-top: var(--space-2); color: var(--fire); font-size: var(--fs-md); }
+  .group-row {
+    display: flex; align-items: center; gap: var(--space-3); width: 100%; text-align: left;
+    background: transparent; border: none; border-top: 1px solid var(--line);
+    padding: 10px 0; cursor: pointer; color: var(--dim); font-size: var(--fs-base); font-family: var(--mono);
+  }
+  .group-row:hover { color: var(--ink); }
+  .group-row .tri { font-family: var(--mono); color: var(--ghost); }
+  .stale-item {
+    display: flex; align-items: center; gap: var(--space-3); padding: 7px 0 7px 22px;
+    border-top: 1px solid var(--line); font-family: var(--mono); font-size: var(--fs-sm); color: var(--ghost);
+  }
+  .stale-item .si-name { color: var(--dim); flex: none; }
+  .stale-item .si-ask { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+  .stale-item .si-when { white-space: nowrap; }
+  .board-empty { padding: 24px 0; color: var(--dim); font-family: var(--mono); font-size: var(--fs-md); }
+
+  /* telemetry */
+  .tel-body { padding: var(--space-3) 0; }
+  .legend { display: flex; gap: var(--space-4); flex-wrap: wrap; font-size: var(--fs-md); color: var(--dim); margin-bottom: var(--space-3); font-family: var(--mono); }
+  .legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .modelrow { margin-bottom: var(--space-4); }
+  .modelrow:last-child { margin-bottom: 0; }
+  .mr-head { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; margin-bottom: 5px; }
+  .mr-name { font-family: var(--mono); font-size: var(--fs-md); color: var(--ink); }
+  .mr-stats { font-family: var(--mono); font-size: var(--fs-xs); color: var(--ghost); }
+  .bar-row { display: flex; align-items: center; gap: var(--space-3); }
+  .bar { display: flex; gap: 2px; height: 14px; }
+  .bar .seg { min-width: 2px; }
+  .bar-total { font-family: var(--mono); font-size: var(--fs-xs); color: var(--dim); white-space: nowrap; }
+  details.tableview { margin-top: var(--space-3); border-top: 1px solid var(--line); padding-top: var(--space-3); }
+  details.tableview summary { cursor: pointer; color: var(--dim); font-size: var(--fs-md); }
+  details.tableview summary:hover { color: var(--ink); }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin-top: var(--space-3); font-size: var(--fs-md); }
+  th, td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; font-family: var(--mono); }
+  th { color: var(--dim); font-weight: 400; }
+  td { color: var(--ink); }
+  .mesh-list { padding: var(--space-2) 0; font-family: var(--mono); font-size: var(--fs-md); color: var(--dim); }
+  .mesh-list .edge { padding: 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mesh-list .edge .arrow { color: var(--ghost); }
+  .mesh-list .edge .seat { color: var(--ice); }
+  .mesh-list .edge .n { color: var(--ink); }
+  .mesh-more { margin: var(--space-2) 0; }
+
+  /* shepherd */
+  .shep-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--fs-md); min-width: 0; flex-wrap: wrap; }
+  .shep-item:first-child { border-top: none; }
+  .shep-item .sh-name { font-family: var(--mono); color: var(--ink); flex: none; }
+  .shep-item .sh-trigger { flex: none; font-family: var(--mono); font-size: var(--fs-xs); color: var(--bolt); border: 1px solid rgba(255, 214, 10, 0.35); border-radius: var(--radius-xs); padding: 1px 7px; }
+  .shep-item .sh-diag { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+  .shep-item .sh-when { font-family: var(--mono); font-size: var(--fs-xs); color: var(--ghost); white-space: nowrap; }
+  .shep-item .sh-nudged { flex: none; font-family: var(--mono); font-size: var(--fs-xs); color: var(--accent); border: 1px solid rgba(var(--accent-rgb), 0.4); border-radius: var(--radius-xs); padding: 1px 7px; }
+  .shep-item .btn { flex: none; font-size: var(--fs-xs); padding: 1px 8px; }
+  .shep-empty { padding: 9px 0; color: var(--ghost); font-size: var(--fs-md); }
+
+  /* voice log ledger */
+  .chat { display: flex; flex-direction: column; gap: 7px; padding: var(--space-3) 0; }
+  .chat-empty { color: var(--ghost); font-size: var(--fs-md); margin: auto 8px; text-align: center; }
+  .chat-empty .ex { display: block; margin-top: 6px; font-family: var(--mono); font-size: var(--fs-sm); color: var(--dim); }
+  .msg { font-size: var(--fs-base); white-space: pre-wrap; word-break: break-word; padding-left: 70px; position: relative; }
+  .msg::before { position: absolute; left: 0; top: 2px; font-family: var(--mono); font-size: var(--fs-2xs); letter-spacing: var(--track); text-transform: uppercase; color: var(--ghost); }
+  .msg.user { color: var(--dim); }
+  .msg.user::before { content: "you"; }
+  .msg.assistant::before { content: "jarvis"; color: var(--accent); }
+  .line { font-family: var(--mono); font-size: var(--fs-xs); color: var(--ghost); padding-left: 70px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+  .line.err { color: var(--fire); white-space: normal; }
+  .typing { font-family: var(--mono); font-size: var(--fs-md); color: var(--dim); padding-left: 70px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .typing .d { animation: blinkDot 1.2s infinite; display: inline-block; }
+    .typing .d:nth-child(2) { animation-delay: 0.2s; }
+    .typing .d:nth-child(3) { animation-delay: 0.4s; }
+  }
+
+  /* ============ footer truth line ============ */
+  .groundline {
+    position: absolute; left: 56px; bottom: 34px; z-index: 5;
+    max-width: calc(50vw - min(350px, 31vw) - 76px); overflow: hidden;
+    font-family: var(--mono); font-size: 8px; letter-spacing: 0.16em; color: var(--shadow-ink);
+    line-height: 1.9; pointer-events: none; white-space: normal;
+  }
+
+  /* ============ boot — establishing orbits ============ */
+  .boot { position: fixed; inset: 0; z-index: 50; background: #0c0d0f; display: flex; align-items: center; justify-content: center; text-align: left; border: none; }
+  .boot .inner2 { position: relative; }
+  .boot .spinner { display: none; }
+  .boot .bootmark { overflow: hidden; padding: 4px 0; }
+  .boot .bootmark div { font-weight: 200; font-size: clamp(48px, 7vw, 96px); letter-spacing: 0.3em; color: var(--ink-hi); animation: rise 1s 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .boot h2 { font-family: var(--mono); font-size: 9px; letter-spacing: 0.28em; color: var(--faint); font-weight: 400; margin: 14px 0 0; text-transform: uppercase; }
+  .boot p { font-family: var(--mono); color: var(--ghost); font-size: 9px; letter-spacing: 0.14em; margin: 8px 0 0; max-width: 460px; line-height: 1.9; }
+  .boot .elapsed { font-family: var(--mono); font-size: 9px; color: var(--shadow-ink); }
+  .boot-orbits { position: absolute; left: 50%; top: -40px; display: flex; gap: 14px; }
+  .boot-orbits .b { width: 7px; height: 7px; border-radius: 50%; }
+
+  /* restart banner */
+  .restart-banner {
+    position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 30;
+    display: flex; align-items: center; gap: var(--space-3);
+    background: rgba(12, 13, 15, 0.96); border: 1px solid var(--bolt);
+    padding: var(--space-2) var(--space-3); font-family: var(--mono); font-size: var(--fs-sm); color: var(--bolt);
+    max-width: min(720px, 90vw);
+  }
+  .restart-banner[hidden] { display: none; }
+  .restart-banner .btn { margin-left: auto; }
+
+  /* toasts */
+  .toasts { position: fixed; left: 18px; bottom: 18px; z-index: var(--z-toast); display: flex; flex-direction: column; gap: var(--space-2); max-width: 420px; }
+  .toast {
+    background: rgba(12, 13, 15, 0.96); border: 1px solid var(--line-2);
+    padding: 9px 13px; font-size: var(--fs-md); color: var(--ink); display: flex; gap: var(--space-3); align-items: center;
+    font-family: var(--mono);
+  }
+  .toast.err { border-color: rgba(224, 71, 43, 0.55); color: var(--fire); }
+  .toast .btn { flex: none; }
+
+  /* ============ narrow viewport ============ */
+  @media (max-width: 980px) {
+    .topbar { left: 24px; top: 20px; }
+    .topbar h1 { font-size: clamp(30px, 8vw, 44px); }
+    .vrail { display: none; }
+    .oindex { display: none; }               /* sessions stay reachable via MISSIONS */
+    .dialogue { left: 24px; right: 24px; top: 210px; bottom: 190px; }
+    .command { width: calc(100vw - 48px); }
+    .bay { right: 0; left: 0; width: auto; top: auto; bottom: 0; height: 62vh; border-top: 1px solid var(--line-2); }
+    .groundline { display: none; }
+  }
+
+</style>
+</head>
+<body>
+<div class="app" id="maincol">
+  <!-- The server mints a new CSRF token each boot, so this page's actions are
+       dead after a restart. Say so, rather than let every button 403 in silence. -->
+  <div class="restart-banner" id="restart-banner" role="alert" hidden>
+    <span>The claudeos server restarted. This page holds an expired token, so nudges, dismissals and Jarvis will fail until you reload.</span>
+    <button class="btn" id="restart-reload">Reload</button>
+  </div>
+
+  <div class="boot" id="boot">
+    <div class="inner2">
+      <div class="boot-orbits" aria-hidden="true">
+        <span class="b" style="background:var(--accent);box-shadow:0 0 14px var(--glow)"></span>
+        <span class="b" style="background:var(--ice);box-shadow:0 0 14px rgba(79,195,247,.6);animation-delay:.3s"></span>
+        <span class="b" style="background:var(--bolt);box-shadow:0 0 14px rgba(255,214,10,.6);animation-delay:.6s"></span>
+      </div>
+      <div class="spinner" aria-hidden="true"></div>
+      <div class="bootmark"><div>JARVIS</div></div>
+      <h2 id="boot-title">初期化中 — establishing orbits</h2>
+      <p id="boot-copy">Reaching the local claudeos server…</p>
+      <p class="elapsed" id="boot-elapsed"></p>
+    </div>
+  </div>
+
+  <div id="content" hidden>
+    <canvas id="avatar-orb" aria-hidden="true"></canvas>
+
+    <header class="topbar">
+      <div class="kicker">FLEET&nbsp;INTELLIGENCE&nbsp;CONSOLE</div>
+      <h1>JARVIS</h1>
+      <div class="subline">
+        <span class="jp">対話型知能</span>
+        <span class="tagline">claudeos · unified fleet field</span>
+      </div>
+      <div class="kpis" id="kpis"></div>
+      <div class="statusline">
+        <span class="conn" id="conn"><span class="cdot"></span><span id="conn-text">connecting</span></span>
+        <span class="jstate" id="jstate">ready</span>
+        <span class="snap-age" id="snap-age" hidden></span>
+      </div>
+    </header>
+
+    <div class="vrail" aria-hidden="true">
+      <div class="vtop">接続 — connection</div>
+      <div class="vline"></div>
+      <div class="vclock" id="vclock"></div>
+    </div>
+
+    <nav class="oindex" aria-label="Orbital index — fleet sessions">
+      <div class="oi-head"><span>ORBITAL&nbsp;INDEX</span><span class="jp">軌道</span></div>
+      <div id="fleetdex"><div class="dex-empty">…</div></div>
+      <div class="rail" id="rail"><h2>Waiting on you</h2><span class="empty-note">…</span></div>
+      <div class="keys">V — speak&nbsp;&nbsp;B — brief<br>M — missions&nbsp;&nbsp;L — log<br>/ — compose&nbsp;&nbsp;ESC — close</div>
+    </nav>
+
+    <main class="dialogue" aria-label="Dialogue field">
+      <div class="caption" id="caption" aria-live="polite">
+        <div class="cap-heard" id="cap-heard" hidden></div>
+        <div class="cap-jarvis" id="cap-jarvis" hidden></div>
+        <div class="cap-line" id="cap-line" hidden></div>
+      </div>
+      <div class="field-empty" id="field-empty">
+        <div class="jp">対話はまだ始まっていない</div>
+        <div class="big">The field is quiet.<br>Address the core below.</div>
+        <div class="truth">EVERY FIGURE FROM TRANSCRIPTS ON DISK · NOTHING SIMULATED<br>SPEAK, OR TYPE BELOW</div>
+      </div>
+    </main>
+
+    <div class="command">
+      <div class="targetline">
+        <span id="avatar-state">状態 · idle</span>
+        <span class="note" id="brief-note"></span>
+      </div>
+      <div class="listenline"><span class="ldot"></span>傾聴中 — VOICE CAPTURE LIVE · V or ESC to stop</div>
+      <form class="cmdline" id="jarvis-form">
+        <span class="arrow" aria-hidden="true">→</span>
+        <textarea id="jarvis-input" rows="1" placeholder="Address the core — speak or type" aria-label="Message for Jarvis"></textarea>
+        <button type="submit" class="ask" id="jarvis-send">ASK&nbsp;↵</button>
+      </form>
+      <div class="cmdrow">
+        <button type="button" id="mic-btn" class="micbtn" aria-label="Speak to Jarvis">SPEAK<span class="k">V</span></button>
+        <button type="button" id="brief-btn" title="Speak a prioritized fleet brief">BRIEF<span class="k">B</span></button>
+        <button type="button" id="conv-toggle" aria-pressed="false" title="Hands-free: listen again after each reply">HANDS-FREE</button>
+        <button type="button" id="speak-toggle" aria-pressed="false" title="Read Jarvis replies aloud">VOICE</button>
+        <span class="baytabs" id="baytabs">
+          <button type="button" data-bay="board" aria-selected="false">MISSIONS<span class="n" id="tab-n-board"></span></button>
+          <button type="button" data-bay="shepherd" aria-selected="false">SHEPHERD<span class="n" id="tab-n-shepherd"></span></button>
+          <button type="button" data-bay="telemetry" aria-selected="false">TELEMETRY</button>
+          <button type="button" data-bay="mesh" aria-selected="false">MESH</button>
+          <button type="button" data-bay="log" aria-selected="false">LOG</button>
+        </span>
+        <button type="button" id="core-toggle" aria-pressed="false" aria-expanded="false" title="Core color">CORE<span class="k">◉</span></button>
+        <button type="button" id="jarvis-reset" title="Reset the Jarvis conversation">NEW&nbsp;THREAD</button>
+        <select class="voice-select" id="voice-select" aria-label="Jarvis voice (British English)" hidden></select>
+        <span class="voice-name" id="voice-name" hidden></span>
+      </div>
+      <div class="core-pop" id="core-pop" hidden aria-label="Core color">
+        <span class="cp-title">core color<span class="jp">中枢色</span></span>
+        <div class="core-sw" id="core-sw" role="group" aria-label="Preset colors"></div>
+        <input type="range" id="core-hue" min="0" max="359" step="1" aria-label="Core hue">
+      </div>
+    </div>
+
+    <section class="bay" id="bay" hidden aria-label="Systems bay panel">
+      <div class="bay-head">
+        <h2 id="bay-title"></h2>
+        <span class="count" id="bay-count"></span>
+        <span class="spacer"></span>
+        <button class="iconbtn" id="bay-close" aria-label="Close panel (Esc)">CLOSE · ESC</button>
+      </div>
+      <div class="bay-pane" data-pane="board" hidden>
+        <span class="count" id="board-count" hidden></span>
+        <div class="agent-filter" id="agent-filter" role="group" aria-label="Filter sessions by agent"></div>
+        <div id="board"></div>
+      </div>
+      <div class="bay-pane" data-pane="shepherd" hidden>
+        <span class="count" id="shep-count" hidden></span>
+        <div id="shep-list"><div class="shep-empty">no shepherd activity yet</div></div>
+      </div>
+      <div class="bay-pane" data-pane="telemetry" hidden>
+        <span class="count" id="tel-count" hidden></span>
+        <div class="tel-body" id="telemetry"></div>
+      </div>
+      <div class="bay-pane" data-pane="mesh" hidden>
+        <span class="count" id="mesh-count" hidden></span>
+        <div id="mesh"></div>
+      </div>
+      <div class="bay-pane" data-pane="log" hidden>
+        <div class="chat" id="chat" role="log" aria-live="polite" aria-label="Jarvis conversation ledger">
+          <div class="chat-empty" id="chat-empty">
+            Everything Jarvis hears and says lands here, newest last.
+            <span class="ex">"which sessions are blocked on me?"</span>
+            <span class="ex">"what is claudeos-1f doing right now?"</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="groundline" id="groundline"></footer>
+  </div>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+"use strict";
+/* ---- showcase shim: sample fleet, no server, nothing pretends to be live ---- */
+(() => {
+  const now = Date.now();
+  const iso = (msAgo) => new Date(now - msAgo).toISOString();
+  const S = (id, title, agent, status, msAgo, extra) => Object.assign({
+    sessionId: id, title, agent, status, lastAt: iso(msAgo), dismissed: null,
+    health: { advisories: [] }, turns: { toolCalls: 0 },
+  }, extra);
+  const SESSIONS = [
+    S("smp-atlas", "atlas-migration", "claude", "working", 40e3, {
+      firstPrompt: "Migrate the atlas service to schema v2 and keep the importers green.",
+      goal: { goal: "Port atlas to schema v2 — importers, backfill, tests", by: "jarvis", status: "backfill running", updatedAt: iso(300e3) },
+      lastPrompt: "Backfill batch 14/20 finished — continue and verify row counts.",
+      lastTool: "Edit", turns: { toolCalls: 214 },
+      health: { advisories: [], contextPct: 0.41, contextTokens: 82000, windowValid: true },
+      repo: { branch: "feat/schema-v2", dirty: 3, ahead: 2, behindMain: 0 },
+      live: { alive: true, pid: 41288, kind: "headless", entrypoint: "claude" },
+    }),
+    S("smp-pgpipe", "promptgoblin-pipeline", "codex", "working", 130e3, {
+      firstPrompt: "Harden the retrieval stage against empty SERP results.",
+      lastTool: "shell", turns: { toolCalls: 87 },
+      health: { advisories: [], contextPct: 0.23, contextTokens: 91000, windowValid: true, contextWindow: 400000 },
+      repo: { branch: "fix/serp-empty", dirty: 1, ahead: 0, behindMain: 2 },
+    }),
+    S("smp-relnotes", "release-notes", "claude", "open", 380e3, {
+      firstPrompt: "Draft the v2.4 release notes from the merged PRs.",
+      lastPrompt: "Should the notes follow keep-a-changelog or the marketing format?",
+      lastTool: "Read", turns: { toolCalls: 45 },
+      health: { advisories: [{ kind: "awaiting-input", msg: "asked which changelog format to use — waiting on you" }], contextPct: 0.18, contextTokens: 36000, windowValid: true },
+    }),
+    S("smp-kimihard", "kimi-hardening", "kimi", "idle", 1.7e6, {
+      firstPrompt: "Adversarially harden the queue worker against duplicate delivery.",
+      lastTool: "file_edit", turns: { toolCalls: 132 },
+      health: { advisories: [{ kind: "unpushed-work", msg: "2 commits not pushed — only origin survives another session's git ops" }], contextPct: 0.55, contextTokens: 210000, windowValid: true, contextWindow: 1000000 },
+      repo: { branch: "harden/dedupe", dirty: 0, ahead: 2, behindMain: 0 },
+    }),
+    S("smp-docs", "docs-sweep", "claude", "idle", 3.1e6, {
+      firstPrompt: "Sweep the docs for stale CLI flags and fix them.",
+      lastTool: "Grep", turns: { toolCalls: 58 },
+      health: { advisories: [], contextPct: 0.12, contextTokens: 24000, windowValid: true },
+    }),
+  ];
+  const hourly = {};
+  for (let i = 11; i >= 0; i--) {
+    hourly[new Date(now - i * 3600e3).toISOString().slice(0, 13)] = [8200, 12400, 30100, 22000, 9400, 4400, 15800, 41200, 60900, 38800, 24100, 11800][11 - i];
+  }
+  const SNAP = {
+    bootId: "showcase", generatedAt: iso(12e3), scanning: false,
+    dataDirs: ["SAMPLE FLEET — showcase build, no real transcripts behind this page"],
+    totals: { working: 2, open: 1, idle: 2, stale: 0 },
+    today: { output: 279100, requests: 1892 },
+    hourly, sessions: SESSIONS,
+    models: {
+      "claude-sonnet-5":  { requests: 1210, sessions: 3, tokens: { input: 2410000, output: 512000, cacheWrite: 380000, cacheRead: 9100000 } },
+      "claude-opus-4-8":  { requests: 240,  sessions: 2, tokens: { input: 810000,  output: 174000, cacheWrite: 120000, cacheRead: 3400000 } },
+      "gpt-5.6-sol":      { requests: 310,  sessions: 1, tokens: { input: 640000,  output: 98000,  cacheWrite: 0,      cacheRead: 0 } },
+      "kimi-k3":          { requests: 132,  sessions: 1, tokens: { input: 880000,  output: 76000,  cacheWrite: 0,      cacheRead: 1200000 } },
+    },
+    edges: [
+      { from: "claude-opus-4-8", to: "claude-sonnet-5", agentType: "task", count: 34 },
+      { from: "claude-sonnet-5", to: "claude-haiku-4-5", agentType: "explore", count: 21 },
+      { from: "claude-opus-4-8", to: "claude-opus-4-8", agentType: "plan", count: 6 },
+    ],
+  };
+  const SHEP = { log: [
+    { sessionId: "smp-kimihard", name: "kimi-hardening", agent: "kimi", trigger: "quiet-45m", at: iso(1.2e6),
+      diagnosis: { state: "idle", blocker: "unpushed commits", recommendation: "push harden/dedupe", suggestedNudge: "Push the two local commits on harden/dedupe before continuing." }, nudged: false },
+    { sessionId: "smp-relnotes", name: "release-notes", agent: "claude", trigger: "awaiting-input", at: iso(2.6e6),
+      diagnosis: { state: "open", blocker: "waiting on the operator's changelog-format decision" }, nudged: false },
+  ] };
+  const JARVIS_REPLY = "This is the public showcase of claudeos — my brain, the fleet transcripts, and the voice pipeline live on the operator's machine, so I can't act from here. Everything on this stage is a labeled sample: two sessions working, one waiting on the operator, and the systems bay shows how missions, telemetry and the model mesh read when the fleet is real.";
+  const BRIEF = "Showcase brief, sample data. The fleet stands at two working and one open. release-notes is blocked on a changelog-format decision, and kimi-hardening carries two unpushed commits. In the live console this brief is computed from real transcripts and spoken aloud.";
+  const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json" } });
+  const realFetch = window.fetch.bind(window);
+  window.fetch = (url, opts) => {
+    const u = String(url);
+    if (!u.startsWith("/api/")) return realFetch(url, opts);
+    if (u.startsWith("/api/fleet")) return Promise.resolve(json(SNAP));
+    if (u.startsWith("/api/ping")) return Promise.resolve(json({ bootId: "showcase" }));
+    if (u.startsWith("/api/shepherd")) return Promise.resolve(json(SHEP));
+    if (u.startsWith("/api/tts/status")) return Promise.resolve(json({ available: false }));
+    if (u.startsWith("/api/brief/audio")) return Promise.resolve(new Response("", { status: 202 }));
+    if (u.startsWith("/api/brief")) return Promise.resolve(json({ text: BRIEF }));
+    if (u.startsWith("/api/jarvis/reset")) return Promise.resolve(json({ ok: true }));
+    if (u.startsWith("/api/jarvis")) {
+      const body = JSON.stringify({ type: "text", text: JARVIS_REPLY }) + "\n" + JSON.stringify({ type: "done" }) + "\n";
+      return Promise.resolve(new Response(body, { status: 200, headers: { "content-type": "application/x-ndjson" } }));
+    }
+    // nudge / dismiss / stt / tts — real-fleet actions; refuse honestly
+    return Promise.resolve(json({ error: "showcase build — this action needs the real local console" }, u.startsWith("/api/stt") || u.startsWith("/api/tts") ? 503 : 403));
+  };
+  /* SSE stub: one fleet push + heartbeats, so the connection pill reads honest-live */
+  window.EventSource = class {
+    constructor() {
+      this.readyState = 1;
+      this._h = {};
+      setTimeout(() => { this.onopen && this.onopen(); this._fire("fleet", SNAP); }, 200);
+      this._hb = setInterval(() => this._fire("hb", {}), 15000);
+    }
+    addEventListener(t, fn) { (this._h[t] = this._h[t] || []).push(fn); }
+    _fire(t, data) { (this._h[t] || []).forEach((fn) => fn({ data: JSON.stringify(data) })); }
+    close() { clearInterval(this._hb); }
+  };
+  /* badge */
+  addEventListener("DOMContentLoaded", () => {
+    const b = document.createElement("div");
+    b.style.cssText = "position:fixed;top:14px;right:16px;z-index:60;font-family:'JetBrains Mono',monospace;font-size:8.5px;letter-spacing:.22em;color:#565e67;text-align:right;line-height:1.9;pointer-events:none";
+    b.textContent = "SHOWCASE · SAMPLE DATA — the real console runs local-only";
+    document.body.appendChild(b);
+  });
+})();
+</script>
+<script>
+"use strict";
+/* claudeos operator console — all data comes from the server payload; nothing is synthesized. */
+const TOKEN = document.querySelector('meta[name="claudeos-token"]').content;
+/* The server that minted TOKEN. Known from the first line, so there is no race
+   against the first payload and no need for `scanning` responses to carry it. */
+const PAGE_BOOT = document.querySelector('meta[name="claudeos-boot"]').content;
+const $ = (id) => document.getElementById(id);
+
+/* ---------- helpers ---------- */
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => {
+  n = Number(n) || 0;
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + "k";
+  return String(n);
+};
+const exact = (n) => (Number(n) || 0).toLocaleString("en-US");
+const ago = (iso) => {
+  if (!iso) return "–";
+  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  if (s < 60) return Math.floor(s) + "s ago";
+  if (s < 3600) return Math.floor(s / 60) + "m ago";
+  if (s < 86400) return Math.floor(s / 3600) + "h ago";
+  return Math.floor(s / 86400) + "d ago";
+};
+const agoSpan = (iso) => `<span data-ago="${esc(iso)}" title="${esc(iso)}">${esc(ago(iso))}</span>`;
+const shortModel = (m) => String(m || "").replace(/^claude-/, "");
+const sessName = (s) => s.title || (s.sessionId || "").slice(0, 8);
+
+async function post(path, body) {
+  return fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-ClaudeOS-Token": TOKEN },
+    body: JSON.stringify(body || {}),
+  });
+}
+
+/* ---------- toasts ---------- */
+function toast(text, opts = {}) {
+  const box = $("toasts");
+  const el = document.createElement("div");
+  el.className = "toast" + (opts.err ? " err" : "");
+  el.setAttribute("role", "status");
+  const span = document.createElement("span");
+  span.textContent = text;
+  el.appendChild(span);
+  if (opts.action) {
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.textContent = opts.action.label;
+    b.onclick = () => { opts.action.fn(); el.remove(); };
+    el.appendChild(b);
+  }
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => el.remove(), opts.ttl || 8000);
+}
+
+/* ---------- state ---------- */
+let snap = null;
+const ui = {
+  staleOpen: false, staleShown: 60,
+  dismissedOpen: false,
+  meshAll: false, telTableOpen: false,
+  agentFilter: "all",    // "all" | "claude" | "codex" | "kimi" — board view filter (KPIs stay global)
+  nudge: new Map(),      // sessionId -> {open, draft, running, result, error}
+  focusSess: null,       // sessionId whose nudge textarea holds focus
+};
+const nudgeState = (id) => {
+  if (!ui.nudge.has(id)) ui.nudge.set(id, { open: false, draft: "", running: false, result: null, error: null });
+  return ui.nudge.get(id);
+};
+
+/* ---------- fleet derivations (all from the payload) ---------- */
+const activeSessions = (d) => d.sessions.filter((s) => !s.dismissed && s.status !== "stale");
+const staleSessions = (d) => d.sessions.filter((s) => !s.dismissed && s.status === "stale");
+const dismissedSessions = (d) => d.sessions.filter((s) => s.dismissed);
+const hasAdvisory = (s, kind) => (((s.health || {}).advisories) || []).some((a) => a.kind === kind);
+const waitingSessions = (d) => activeSessions(d).filter((s) => hasAdvisory(s, "awaiting-input"));
+const atRiskSessions = (d) => activeSessions(d).filter((s) => hasAdvisory(s, "unpushed-work"));
+const STATUS_RANK = { working: 0, open: 1, idle: 2 };
+/* which CLI produced the session — every session carries `agent` from the
+   collector; the badge is text-only and null-safe (older payloads → claude) */
+const sessAgent = (s) => s.agent || "claude";
+const agentChip = (s) => {
+  const a = sessAgent(s);
+  return `<span class="chip agent agent-${esc(a)}" title="${esc(a)} CLI session">${esc(a)}</span>`;
+};
+const agentMatches = (s) => ui.agentFilter === "all" || sessAgent(s) === ui.agentFilter;
+
+/* ---------- boot / connection ---------- */
+let bootTimer = null, bootStart = null;
+function showBoot(mode) {
+  $("boot").hidden = false;
+  $("content").hidden = true;
+  if (mode === "scanning") {
+    $("boot-title").textContent = "First fleet scan running";
+    $("boot-copy").textContent = "claudeos is reading every transcript on disk. A cold scan of a big fleet can take a couple of minutes; the board appears the moment it finishes.";
+    if (!bootStart) bootStart = Date.now();
+    if (!bootTimer) bootTimer = setInterval(() => {
+      const s = Math.floor((Date.now() - bootStart) / 1000);
+      $("boot-elapsed").textContent = "scanning for " + (s < 60 ? s + "s" : Math.floor(s / 60) + "m " + (s % 60) + "s");
+    }, 1000);
+  } else if (mode === "unreachable") {
+    $("boot-title").textContent = "Server unreachable";
+    $("boot-copy").textContent = "Could not reach the claudeos server on 127.0.0.1:4711. Retrying over the event stream…";
+  }
+}
+function hideBoot() {
+  const wasHidden = $("content").hidden;
+  $("boot").hidden = true;
+  $("content").hidden = false;
+  if (bootTimer) { clearInterval(bootTimer); bootTimer = null; }
+  /* the orb canvas measured 0 while #content was display:none — size it against
+     the real layout the first time the stage becomes visible (orbSize is hoisted) */
+  if (wasHidden) orbSize();
+}
+function setConn(state, text) {
+  const el = $("conn");
+  el.className = "conn " + state;
+  $("conn-text").textContent = text;
+}
+
+/* ---------- KPI strip ---------- */
+function sparklineSvg(hourly) {
+  const keys = [];
+  const now = Date.now();
+  for (let i = 11; i >= 0; i--) keys.push(new Date(now - i * 3600e3).toISOString().slice(0, 13));
+  const vals = keys.map((k) => (hourly || {})[k] || 0);
+  const max = Math.max(...vals, 1);
+  const W = 150, H = 34;
+  const x = (i) => 3 + (i / 11) * (W - 10);
+  const y = (v) => H - 4 - (v / max) * (H - 10);
+  const pts = vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+  const lastX = x(11).toFixed(1), lastY = y(vals[11]).toFixed(1);
+  return {
+    latest: vals[11],
+    svg: `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img"
+      aria-label="Fleet output tokens per hour, last 12 hours: ${vals.join(", ")}">
+      <polygon class="area" points="${x(0).toFixed(1)},${H - 3} ${pts.join(" ")} ${lastX},${H - 3}"/>
+      <polyline class="line" points="${pts.join(" ")}"/>
+      <circle class="end" cx="${lastX}" cy="${lastY}" r="3.5"/></svg>`,
+  };
+}
+function renderKpis(d) {
+  /* one honest mono line under the wordmark — hover any figure for detail */
+  const t = d.totals || {}, td = d.today || {};
+  const waiting = waitingSessions(d), risky = atRiskSessions(d);
+  const spark = sparklineSvg(d.hourly);
+  const names = (list) => list.slice(0, 2).map(sessName).join(" · ") + (list.length > 2 ? ` +${list.length - 2}` : "");
+  const seg = (v, label, tip, loud) =>
+    `<span${loud ? ' class="loud"' : ""} title="${esc(tip)}"><b>${esc(v ?? 0)}</b>&nbsp;${esc(label)}</span>`;
+  $("kpis").innerHTML = [
+    seg(t.working, "WORKING", `${t.idle ?? 0} idle · ${t.stale ?? 0} stale`),
+    seg(t.open, "OPEN", names(activeSessions(d).filter((s) => s.status === "open")) || "none"),
+    seg(waiting.length, "WAITING ON YOU", waiting.length ? names(waiting) : "nothing blocked on you", waiting.length > 0),
+    seg(risky.length, "AT-RISK", risky.length ? names(risky) : "every active tree pushed or clean"),
+    seg(fmt(td.output), "TOK TODAY", exact(td.output) + " output tokens since midnight UTC · " + fmt(td.requests) + " requests"),
+    seg(fmt(spark.latest), "TOK/H", "current hour, partial — full curve in TELEMETRY"),
+  ].join('&nbsp;&nbsp;·&nbsp;&nbsp;');
+}
+
+/* ---------- waiting rail ---------- */
+function renderRail(d) {
+  const waiting = waitingSessions(d);
+  const rail = $("rail");
+  rail.className = "rail" + (waiting.length ? " loud" : "");
+  const head = `<h2>WAITING&nbsp;ON&nbsp;YOU<span class="jp">応答待ち</span></h2>`;
+  if (!waiting.length) {
+    rail.innerHTML = head + `<span class="empty-note">NOTHING BLOCKED ON YOU</span>`;
+    return;
+  }
+  rail.innerHTML = head + waiting.map((s) => {
+    const adv = (s.health.advisories || []).find((a) => a.kind === "awaiting-input");
+    return `<button class="rail-item" data-action="rail-jump" data-sess="${esc(s.sessionId)}"
+      title="${esc(adv ? adv.msg : "awaiting your input")}"><span class="rname">${esc(sessName(s))}</span>
+      <span class="when">${esc(ago(s.lastAt))}</span></button>`;
+  }).join("");
+}
+
+/* ---------- presence orbit: the three sessions most worth attention ---------- */
+function topSessions(d) {
+  const act = activeSessions(d);
+  const waiting = act.filter((s) => hasAdvisory(s, "awaiting-input"));
+  const rest = act.filter((s) => !hasAdvisory(s, "awaiting-input")).sort((a, b) =>
+    (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9) || Date.parse(b.lastAt || 0) - Date.parse(a.lastAt || 0));
+  return [...waiting, ...rest].slice(0, 3);
+}
+/* status voice — english + kanji, shared by the orbital index and the field */
+const STATUS_JP = { working: "稼働", open: "待機", idle: "休止", waiting: "応答待ち", stale: "沈黙" };
+const sessState = (s) => hasAdvisory(s, "awaiting-input") ? "waiting" : s.status;
+/* the top-3 sessions ORBIT the core on the canvas — this only refreshes the
+   data the field renderer reads; the drawing happens in the rAF loop below */
+let fieldTop = [];
+function renderOrbit(d) {
+  fieldTop = topSessions(d).map((s, i) => ({
+    sessionId: s.sessionId,
+    idx: String(i + 1).padStart(2, "0"),
+    name: sessName(s),
+    agent: sessAgent(s),
+    state: sessState(s),
+    ago: ago(s.lastAt),
+  }));
+  if (orbRepaint) orbRepaint();
+}
+
+/* ---------- mission board ---------- */
+const ADVISORY_META = {
+  "awaiting-input": { g: "❓", sev: "loud" },
+  "on-main":        { g: "\u{1F525}", sev: "crit" },
+  "unpushed-work":  { g: "⚠", sev: "crit" },
+  "exhaustion":     { g: "◔", sev: "crit" },
+  "behind-main":    { g: "↓", sev: "warn" },
+  "branch-mismatch":{ g: "⇄", sev: "warn" },
+  "branch-collision":{ g: "⧉", sev: "warn" },
+  "compacted":      { g: "▤", sev: "warn" },
+  "connector":      { g: "⌁", sev: "info" },
+  "skill-update":   { g: "↻", sev: "info" },
+  "open-quiet":     { g: "\u{1F570}", sev: "info" },
+  "stalled":        { g: "⏸", sev: "warn" },
+};
+const SEV_RANK = { loud: 0, crit: 1, warn: 2, info: 3 };
+
+function badgesHtml(s) {
+  const advs = (((s.health || {}).advisories) || []).slice();
+  advs.sort((a, b) => (SEV_RANK[(ADVISORY_META[a.kind] || {}).sev] ?? 3) - (SEV_RANK[(ADVISORY_META[b.kind] || {}).sev] ?? 3));
+  return advs.map((a) => {
+    const m = ADVISORY_META[a.kind] || { g: "⚠", sev: "warn" };
+    return `<span class="badge ${m.sev}" title="${esc(a.msg)}">${m.g} ${esc(a.kind)}</span>`;
+  }).join(" ");
+}
+function ctxHtml(s) {
+  const h = s.health || {};
+  /* honest meter: when the window size isn't trustworthy — windowValid false, or
+     any pct above 1.0, which is impossible and so disproves the assumed window —
+     show the raw token count, never a percentage. Clamping 101% to "100%" would
+     be inventing a number. */
+  const invalid = h.windowValid === false || (h.contextPct != null && h.contextPct > 1.0);
+  if (invalid) {
+    if (h.contextTokens == null) return "";
+    const tip = `last request ≈ ${fmt(h.contextTokens)} prompt tokens · context window for this model unknown — no percentage shown`;
+    return `<span class="ctx unknown" title="${esc(tip)}">ctx
+    <span class="track"><span class="fill" style="width:100%"></span></span> ~${esc(fmt(h.contextTokens))} tok · window unknown</span>`;
+  }
+  if (h.contextPct == null) return "";
+  const pct = Math.min(Math.round(h.contextPct * 100), 100);
+  const hot = h.contextPct >= 0.75;
+  /* codex/kimi transcripts record the real window (health.contextWindow) — say
+     "measured" then. Claude's is an assumption; the tip must not blur the two. */
+  const tip = h.contextWindow
+    ? `context ≈ ${h.contextTokens ? fmt(h.contextTokens) : "?"} tokens · ${pct}% of the measured ${fmt(h.contextWindow)}-token window`
+    : `last request ≈ ${h.contextTokens ? fmt(h.contextTokens) : "?"} prompt tokens · ${pct}% of an assumed 200k window`;
+  return `<span class="ctx${hot ? " hot" : ""}" title="${esc(tip)}">ctx
+    <span class="track"><span class="fill" style="width:${pct}%"></span></span> ${pct}%</span>`;
+}
+function repoHtml(s) {
+  if (!s.repo) return "";
+  const r = s.repo;
+  const bits = [`<span class="br">⎇ ${esc(r.branch)}</span>`, `${r.dirty} dirty`];
+  if (r.noUpstream) bits.push("no upstream");
+  else if (r.ahead) bits.push(`${r.ahead}↑`);
+  if (r.behindMain) bits.push(`${r.behindMain}↓`);
+  return `<span class="repo-line" title="live working-tree state">${bits.join(" · ")}</span>`;
+}
+function goalHtml(s) {
+  if (s.goal && s.goal.goal) {
+    const by = esc(s.goal.by || "jarvis");
+    const upd = s.goal.updatedAt ? ` · updated ${esc(ago(s.goal.updatedAt))}` : "";
+    return `<p class="s-goal"><span class="tag jarvis" title="goal written by ${by}${upd}">jarvis</span>
+      <span class="g-text" title="${esc(s.goal.goal)}">${esc(s.goal.goal)}</span>
+      ${s.goal.status ? `<span class="g-status" title="${esc(s.goal.status)}">· ${esc(s.goal.status)}</span>` : ""}</p>`;
+  }
+  if (s.firstPrompt) {
+    return `<p class="s-goal"><span class="tag" title="the session's opening human prompt · no agent-written goal yet">opening ask</span>
+      <span class="g-text" title="${esc(s.firstPrompt)}">${esc(s.firstPrompt)}</span></p>`;
+  }
+  return `<p class="s-goal"><span class="tag">goal</span><span class="g-text" style="color:var(--muted)">no prompt recorded</span></p>`;
+}
+function nudgeBlockHtml(s) {
+  const st = nudgeState(s.sessionId);
+  let html = "";
+  if (st.open) {
+    html += `<div class="nudge-editor">
+      <textarea data-role="nudge-draft" data-sess="${esc(s.sessionId)}" placeholder="Course-correction for this session…"
+        aria-label="Nudge message for ${esc(sessName(s))}">${esc(st.draft)}</textarea>
+      <div class="row">
+        <button class="btn primary" data-action="nudge-send" data-sess="${esc(s.sessionId)}" ${st.running || !st.draft.trim() ? "disabled" : ""}>Send nudge</button>
+        <button class="btn" data-action="nudge-cancel" data-sess="${esc(s.sessionId)}">Cancel</button>
+        <span class="hint">resumes the session headlessly for one turn · can take ~1 min</span>
+      </div>
+    </div>`;
+  }
+  if (st.running) html += `<div class="nudge-err" style="color:var(--ink-2)">nudge running… the session is being resumed for one turn</div>`;
+  if (st.error) html += `<div class="nudge-err">⚠ ${esc(st.error)}</div>`;
+  if (st.result != null) {
+    html += `<div class="nudge-result"><div class="nr-head">nudge reply
+      <button class="btn" data-action="result-clear" data-sess="${esc(s.sessionId)}">Clear</button></div>${esc(st.result)}</div>`;
+  }
+  return html;
+}
+function sessionHtml(s) {
+  const st = nudgeState(s.sessionId);
+  const agent = sessAgent(s);
+  const live = s.live && s.live.alive
+    ? `<span class="chip live" title="${esc(`live process · ${s.live.kind || ""} · ${s.live.entrypoint || ""}`)}">pid ${esc(s.live.pid)}</span>` : "";
+  const ticket = s.ticket
+    ? `<a class="chip ticket" href="${esc(s.ticket.url)}" target="_blank" rel="noopener">⧉ ticket ${esc(s.ticket.id)}</a>` : "";
+  /* nudge resumes via `claude -p --resume` — codex/kimi sessions have no
+     claudeos nudge path, so the button is disabled with the reason (the
+     server also refuses with a 409) */
+  const nudgeDisabled = agent !== "claude" || s.status === "working" || st.running;
+  const nudgeTitle = agent !== "claude"
+    ? `nudge is Claude-Code-only — ${agent} sessions can't be resumed by claudeos`
+    : s.status === "working"
+      ? "can't nudge a working session: resuming while it writes causes a resume race"
+      : (st.running ? "a nudge for this session is already running" : "inject a one-turn course-correction");
+  return `<article class="session" id="s-${esc(s.sessionId)}" aria-label="session ${esc(sessName(s))}">
+    <div class="s-head">
+      <span class="status st-${esc(s.status)}"><span class="dot"></span>${esc(s.status)}</span>
+      ${agentChip(s)}
+      <h3 class="s-name" title="${esc(s.sessionId)}${s.project ? " · " + esc(s.project) : ""}">${esc(sessName(s))}</h3>
+      ${live}
+      ${badgesHtml(s)}
+      <span class="s-when">${agoSpan(s.lastAt)}</span>
+    </div>
+    ${goalHtml(s)}
+    ${(() => {
+      const goalText = (s.goal && s.goal.goal) ? s.goal.goal : (s.firstPrompt || "");
+      const lp = s.lastPrompt || "";
+      const dup = lp && goalText && (goalText.startsWith(lp.slice(0, 120)) || lp.startsWith(goalText.slice(0, 120)));
+      return !dup && lp ? `<p class="s-last" title="${esc(lp)}"><span class="pr">❯</span> ${esc(lp)}</p>` : "";
+    })()}
+    <div class="s-foot">
+      ${ctxHtml(s)}
+      ${s.lastTool ? `<span title="most recent tool call">↳ ${esc(s.lastTool)}</span>` : ""}
+      <span title="tool calls this session">${exact((s.turns || {}).toolCalls)} tools</span>
+      ${repoHtml(s)}
+      ${ticket}
+      <span class="grow"></span>
+      <button class="btn" data-action="nudge-open" data-sess="${esc(s.sessionId)}" ${nudgeDisabled ? "disabled" : ""}
+        title="${esc(nudgeTitle)}">${st.open ? "Close nudge" : "Nudge"}</button>
+      <button class="btn" data-action="dismiss" data-sess="${esc(s.sessionId)}" title="take this session off the board (reversible)">Dismiss</button>
+    </div>
+    ${nudgeBlockHtml(s)}
+  </article>`;
+}
+function staleItemHtml(s) {
+  return `<div class="stale-item">
+    <span class="status st-stale"><span class="dot"></span></span>
+    ${agentChip(s)}
+    <span class="si-name" title="${esc(s.sessionId)}">${esc(sessName(s))}</span>
+    <span class="si-ask" title="${esc(s.firstPrompt || "")}">${esc(s.firstPrompt || "")}</span>
+    <span class="si-when">${agoSpan(s.lastAt)}</span>
+    <button class="btn" data-action="dismiss" data-sess="${esc(s.sessionId)}" title="take this session off the list (reversible)">Dismiss</button>
+  </div>`;
+}
+function renderBoard(d) {
+  const allActive = activeSessions(d), allStale = staleSessions(d), allDismissed = dismissedSessions(d);
+  /* agent filter: board lists only — KPIs, rail and telemetry stay global so a
+     filtered view can never hide a fleet-wide number */
+  const active = allActive.filter(agentMatches).slice().sort((a, b) =>
+    (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9) || Date.parse(b.lastAt || 0) - Date.parse(a.lastAt || 0));
+  const stale = allStale.filter(agentMatches);
+  const dismissed = allDismissed.filter(agentMatches);
+  $("board-count").textContent = `${active.length} active · ${stale.length} stale${dismissed.length ? ` · ${dismissed.length} dismissed` : ""}`;
+
+  /* filter chip row — counts from the board's universe (non-dismissed sessions) */
+  const universe = [...allActive, ...allStale];
+  const counts = { all: universe.length, claude: 0, codex: 0, kimi: 0 };
+  for (const s of universe) counts[sessAgent(s)] = (counts[sessAgent(s)] || 0) + 1;
+  const chips = [["all", "All"], ["claude", "Claude"], ["codex", "Codex"], ["kimi", "Kimi"]]
+    .filter(([k]) => k === "all" || counts[k] > 0);
+  $("agent-filter").innerHTML = chips.map(([k, label]) =>
+    `<button class="af-chip${ui.agentFilter === k ? " on" : ""}" data-action="agent-filter" data-agent="${k}"
+      aria-pressed="${ui.agentFilter === k}">${label}<span class="n">${counts[k]}</span></button>`).join("");
+
+  let html = "";
+  if (!d.sessions.length) {
+    html = `<div class="board-empty">no session transcripts found in:<br>${(d.dataDirs || []).map(esc).join("<br>") || "(no agent session store on this machine)"}</div>`;
+  } else if (!active.length) {
+    html = ui.agentFilter !== "all" && allActive.length
+      ? `<div class="board-empty">no ${esc(ui.agentFilter)} sessions active right now · ${allActive.length} active across all agents</div>`
+      : `<div class="board-empty">no working, open, or idle sessions right now · ${stale.length} stale on disk</div>`;
+  } else {
+    html = active.map(sessionHtml).join("");
+  }
+
+  if (stale.length) {
+    html += `<button class="group-row" data-action="stale-toggle" aria-expanded="${ui.staleOpen}">
+      <span class="tri">${ui.staleOpen ? "▾" : "▸"}</span>
+      ${stale.length} stale session${stale.length === 1 ? "" : "s"}
+      <span class="count" style="font-family:var(--mono);font-size:11px;color:var(--muted)">no live process · older than 1 h</span>
+    </button>`;
+    if (ui.staleOpen) {
+      const shown = stale.slice(0, ui.staleShown);
+      html += shown.map(staleItemHtml).join("");
+      if (stale.length > ui.staleShown) {
+        html += `<button class="group-row" data-action="stale-more"><span class="tri">⋯</span>show ${Math.min(60, stale.length - ui.staleShown)} more of ${stale.length - ui.staleShown} remaining</button>`;
+      }
+    }
+  }
+  if (dismissed.length) {
+    html += `<button class="group-row" data-action="dismissed-toggle" aria-expanded="${ui.dismissedOpen}">
+      <span class="tri">${ui.dismissedOpen ? "▾" : "▸"}</span>${dismissed.length} dismissed</button>`;
+    if (ui.dismissedOpen) {
+      html += dismissed.map((s) => `<div class="stale-item">
+        <span class="si-name" title="${esc(s.sessionId)}">${esc(sessName(s))}</span>
+        <span class="si-ask" title="${esc(s.firstPrompt || "")}">${esc(s.firstPrompt || "")}</span>
+        <span class="si-when" title="${esc((s.dismissed || {}).at || "")}">dismissed ${esc(ago((s.dismissed || {}).at))}</span>
+        <button class="btn" data-action="restore" data-sess="${esc(s.sessionId)}">Restore</button>
+      </div>`).join("");
+    }
+  }
+  $("board").innerHTML = html;
+
+  /* restore focus into an open nudge editor after re-render */
+  if (ui.focusSess) {
+    const ta = document.querySelector(`textarea[data-role="nudge-draft"][data-sess="${CSS.escape(ui.focusSess)}"]`);
+    if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+  }
+}
+
+/* ---------- telemetry ---------- */
+const SERIES = [
+  { key: "input", label: "Input", varName: "--s-input" },
+  { key: "output", label: "Output", varName: "--s-output" },
+  { key: "cacheWrite", label: "Cache write", varName: "--s-cwrite" },
+  { key: "cacheRead", label: "Cache read", varName: "--s-cread" },
+];
+function renderTelemetry(d) {
+  const models = Object.entries(d.models || {}).map(([name, m]) => ({
+    name, m, total: SERIES.reduce((t, s) => t + ((m.tokens || {})[s.key] || 0), 0),
+  })).sort((a, b) => b.total - a.total);
+  $("tel-count").textContent = models.length ? `${models.length} models · segments = token class · hover for exact counts` : "";
+  const el = $("telemetry");
+  if (!models.length) {
+    el.innerHTML = `<div class="board-empty">no model usage recorded yet</div>`;
+    return;
+  }
+  const maxTotal = Math.max(...models.map((x) => x.total), 1);
+  const legend = `<div class="legend">${SERIES.map((s) =>
+    `<span><span class="sw" style="background:var(${s.varName})"></span>${s.label}</span>`).join("")}</div>`;
+  const rows = models.map(({ name, m, total }) => {
+    const stats = `${exact(m.requests)} req · ${m.sessions} session${m.sessions === 1 ? "" : "s"}`;
+    if (!total) {
+      return `<div class="modelrow"><div class="mr-head"><span class="mr-name">${esc(shortModel(name))}</span>
+        <span class="mr-stats">${stats} · no tokens recorded</span></div></div>`;
+    }
+    const widthPct = Math.max((total / maxTotal) * 100, 1.5);
+    const segs = SERIES.filter((s) => (m.tokens[s.key] || 0) > 0).map((s) =>
+      `<div class="seg" style="background:var(${s.varName});flex:${m.tokens[s.key]} 1 0"
+        title="${s.label}: ${exact(m.tokens[s.key])} tokens (${((m.tokens[s.key] / total) * 100).toFixed(1)}% of ${esc(shortModel(name))})"></div>`).join("");
+    return `<div class="modelrow">
+      <div class="mr-head"><span class="mr-name" title="${esc(name)}">${esc(shortModel(name))}</span>
+        <span class="mr-stats">${stats}</span></div>
+      <div class="bar-row">
+        <div class="bar" role="img" style="width:${widthPct.toFixed(1)}%"
+          aria-label="${esc(shortModel(name))}: ${SERIES.map((s) => s.label + " " + exact(m.tokens[s.key])).join(", ")}">${segs}</div>
+        <span class="bar-total" title="${exact(total)} total tokens">${fmt(total)}</span>
+      </div>
+    </div>`;
+  }).join("");
+  const table = `<details class="tableview"${ui.telTableOpen ? " open" : ""} id="tel-details">
+    <summary>Exact numbers</summary>
+    <div class="tablewrap"><table>
+      <tr><th scope="col">Model</th><th scope="col">Sessions</th><th scope="col">Requests</th>${SERIES.map((s) => `<th scope="col">${s.label}</th>`).join("")}<th scope="col">Total</th></tr>
+      ${models.map(({ name, m, total }) => `<tr><td>${esc(name)}</td><td>${exact(m.sessions)}</td><td>${exact(m.requests)}</td>${SERIES.map((s) => `<td>${exact((m.tokens || {})[s.key])}</td>`).join("")}<td>${exact(total)}</td></tr>`).join("")}
+    </table></div>
+  </details>`;
+  el.innerHTML = legend + rows + table;
+  const det = $("tel-details");
+  if (det) det.addEventListener("toggle", () => { ui.telTableOpen = det.open; });
+}
+
+/* ---------- model mesh ---------- */
+function renderMesh(d) {
+  const edges = (d.edges || []).slice().sort((a, b) => b.count - a.count);
+  $("mesh-count").textContent = edges.length ? `${edges.length} edges · main-thread model → subagent model` : "";
+  const el = $("mesh");
+  if (!edges.length) {
+    el.innerHTML = `<div class="board-empty">no inter-model traffic recorded yet</div>`;
+    return;
+  }
+  const LIMIT = 14;
+  const shown = ui.meshAll ? edges : edges.slice(0, LIMIT);
+  el.innerHTML = `<div class="mesh-list">${shown.map((e) =>
+    `<div class="edge" title="${esc(`${e.from} → ${e.to} · seat ${e.agentType} · ${exact(e.count)} spawns`)}">
+      ${esc(shortModel(e.from))} <span class="arrow">→</span> ${esc(shortModel(e.to))}
+      · <span class="seat">${esc(e.agentType)}</span> <span class="n">×${exact(e.count)}</span></div>`).join("")}</div>` +
+    (edges.length > LIMIT ? `<button class="btn mesh-more" data-action="mesh-toggle">${ui.meshAll ? "Show top " + LIMIT : `Show all ${edges.length} edges`}</button>` : "");
+}
+
+/* ---------- shepherd feed ---------- */
+let shepherdLog = [];
+function renderShepherd() {
+  const list = shepherdLog.slice().sort((a, b) => Date.parse(b.at || 0) - Date.parse(a.at || 0)).slice(0, 10);
+  $("shep-count").textContent = list.length ? "last " + list.length + " · autonomous session checks" : "";
+  $("tab-n-shepherd").textContent = list.length ? " " + list.length : "";
+  if (!list.length) {
+    $("shep-list").innerHTML = `<div class="shep-empty">no shepherd activity yet</div>`;
+    return;
+  }
+  $("shep-list").innerHTML = list.map((ev) => {
+    const d = ev.diagnosis || {};
+    const diag = [d.blocker, d.recommendation].filter(Boolean).join(" → ") || d.state || "";
+    /* suggested nudge: prefill the session's nudge editor only — the operator
+       still reviews and confirms with the row's own "Send nudge" button. */
+    let suggest = "";
+    if (d.suggestedNudge && !ev.nudged) {
+      const onBoard = !!(snap && activeSessions(snap).some((s) => s.sessionId === ev.sessionId));
+      suggest = `<button class="btn" data-action="shep-nudge" data-sess="${esc(ev.sessionId)}"
+        data-text="${esc(d.suggestedNudge)}" ${onBoard ? "" : "disabled"}
+        title="${esc(onBoard
+          ? "prefill this session's nudge editor with the shepherd's suggestion — you still confirm with Send nudge"
+          : "session is not on the board (stale or dismissed) — restore it to nudge")}">Send suggested nudge</button>`;
+    }
+    return `<div class="shep-item">
+      <span class="sh-name">${esc(ev.name || (ev.sessionId || "").slice(0, 8))}</span>
+      ${ev.agent && ev.agent !== "claude" ? `<span class="chip agent agent-${esc(ev.agent)}" title="${esc(ev.agent)} CLI session">${esc(ev.agent)}</span>` : ""}
+      ${ev.trigger ? `<span class="sh-trigger" title="what tripped the shepherd">${esc(ev.trigger)}</span>` : ""}
+      ${ev.nudged ? `<span class="sh-nudged" title="the shepherd sent a course-correction">nudged</span>` : ""}
+      <span class="sh-diag" title="${esc(diag)}">${esc(diag)}</span>
+      ${suggest}
+      <span class="sh-when">${agoSpan(ev.at)}</span>
+    </div>`;
+  }).join("");
+}
+function onShepherdEvent(ev) {
+  shepherdLog.unshift(ev);
+  if (shepherdLog.length > 30) shepherdLog.length = 30;
+  renderShepherd();
+  const d = ev.diagnosis || {};
+  const line = `${ev.name || (ev.sessionId || "").slice(0, 8)}: ${d.blocker || d.state || ev.trigger || "checked"}${ev.nudged ? " · nudged" : ""}`;
+  toast("shepherd · " + line, { ttl: 10000 });
+  if (d.blocker) speak(`${ev.name || "a session"} is blocked: ${d.blocker}`);
+}
+fetch("/api/shepherd", { cache: "no-store" })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((j) => { if (j && Array.isArray(j.log)) { shepherdLog = j.log.slice(); renderShepherd(); } })
+  .catch(() => {});
+
+/* ---------- orbital index: every active session as a bordered row ---------- */
+const STATE_DOT = { working: "var(--accent)", open: "var(--ice)", waiting: "var(--bolt)", idle: "var(--dim)" };
+function renderIndex(d) {
+  const rows = activeSessions(d).slice().sort((a, b) =>
+    (STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9) || Date.parse(b.lastAt || 0) - Date.parse(a.lastAt || 0));
+  const el = $("fleetdex");
+  if (!rows.length) { el.innerHTML = `<div class="dex-empty">FLEET QUIET · 静寂<br>no active sessions</div>`; return; }
+  const topIds = new Set(fieldTop.map((n) => n.sessionId));
+  el.innerHTML = rows.map((s, i) => {
+    const state = sessState(s);
+    const ask = (s.goal && s.goal.goal) || s.firstPrompt || "";
+    const cls = "dex-row" + (state === "waiting" ? " waiting" : topIds.has(s.sessionId) ? " top" : "");
+    return `<button class="${cls}" data-action="rail-jump" data-sess="${esc(s.sessionId)}"
+      title="${esc(sessName(s))} — ${esc(state)}${ask ? " · " + esc(ask.slice(0, 140)) : ""}">
+      <span class="r1">
+        <span class="dx-idx">${String(i + 1).padStart(2, "0")}</span>
+        <span class="dx-name">${esc(sessName(s))}</span>
+        <span class="dx-dot" style="background:${STATE_DOT[state] || "var(--dim)"};box-shadow:0 0 8px ${STATE_DOT[state] || "transparent"}"></span>
+      </span>
+      <span class="r2">
+        <span>${esc(state)} · ${esc(sessAgent(s))}</span>
+        <span class="jp">${STATUS_JP[state] || ""}</span>
+        <span>${agoSpan(s.lastAt)}</span>
+      </span>
+    </button>`;
+  }).join("");
+}
+
+/* ---------- full render ---------- */
+function renderAll() {
+  if (!snap) return;
+  hideBoot();
+  renderKpis(snap);
+  renderRail(snap);
+  renderOrbit(snap);
+  renderIndex(snap);
+  renderBoard(snap);
+  renderTelemetry(snap);
+  renderMesh(snap);
+  renderShepherd(); /* keep suggested-nudge button state in step with the live board */
+  $("tab-n-board").textContent = " " + activeSessions(snap).length;
+  syncBayCount();
+  $("groundline").textContent = `reading ${(snap.dataDirs || []).join(" · ") || "(no data dir)"} · every figure comes from transcripts on disk · nothing synthesized`;
+  const el = $("snap-age");
+  el.hidden = false;
+  el.dataset.gen = snap.generatedAt || "";
+  el.title = snap.generatedAt || "";
+  el.textContent = "snapshot " + ago(snap.generatedAt);
+}
+
+/* ---------- board interactions (event delegation) ---------- */
+$("maincol").addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("[data-action]");
+  if (!btn) return;
+  const action = btn.dataset.action;
+  const id = btn.dataset.sess;
+  if (action === "stale-toggle") { ui.staleOpen = !ui.staleOpen; ui.staleShown = 60; renderBoard(snap); }
+  else if (action === "stale-more") { ui.staleShown += 60; renderBoard(snap); }
+  else if (action === "dismissed-toggle") { ui.dismissedOpen = !ui.dismissedOpen; renderBoard(snap); }
+  else if (action === "agent-filter") { ui.agentFilter = btn.dataset.agent || "all"; renderBoard(snap); }
+  else if (action === "mesh-toggle") { ui.meshAll = !ui.meshAll; renderMesh(snap); }
+  else if (action === "rail-jump") {
+    openBay("board");   // the mission board lives in the bay now — surface it first
+    const row = document.getElementById("s-" + id);
+    if (row) {
+      row.scrollIntoView({ behavior: "smooth", block: "center" });
+      row.classList.add("flash");
+      setTimeout(() => row.classList.remove("flash"), 1600);
+    }
+  }
+  else if (action === "shep-nudge") {
+    /* prefill only — never auto-send; the operator confirms with "Send nudge" */
+    const st = nudgeState(id);
+    st.open = true; st.error = null;
+    st.draft = btn.dataset.text || "";
+    ui.focusSess = id;
+    renderBoard(snap);
+    openBay("board");
+    const row = document.getElementById("s-" + id);
+    if (row) {
+      row.scrollIntoView({ behavior: "smooth", block: "center" });
+      row.classList.add("flash");
+      setTimeout(() => row.classList.remove("flash"), 1600);
+    }
+  }
+  else if (action === "nudge-open") {
+    const st = nudgeState(id);
+    st.open = !st.open; st.error = null;
+    ui.focusSess = st.open ? id : null;
+    renderBoard(snap);
+  }
+  else if (action === "nudge-cancel") {
+    const st = nudgeState(id);
+    st.open = false; ui.focusSess = null;
+    renderBoard(snap);
+  }
+  else if (action === "nudge-send") {
+    const st = nudgeState(id);
+    const msg = st.draft.trim();
+    if (!msg || st.running) return;
+    st.running = true; st.error = null; st.result = null; st.open = false; ui.focusSess = null;
+    renderBoard(snap);
+    try {
+      const r = await post("/api/nudge", { sessionId: id, message: msg });
+      if (r.status === 409) { st.error = "nudge refused (409): the session is working or a nudge for it is already running"; }
+      else if (r.status === 400) { st.error = "nudge refused (400): bad session id"; }
+      else if (!r.ok) { st.error = `nudge failed: HTTP ${r.status}`; }
+      else {
+        const j = await r.json();
+        st.result = j.result || "(no reply text)";
+        st.draft = "";
+        toast("nudge delivered");
+      }
+    } catch (e) { st.error = "nudge failed: " + e.message; }
+    st.running = false;
+    renderBoard(snap);
+  }
+  else if (action === "dismiss") {
+    btn.disabled = true;
+    try {
+      const r = await post("/api/dismiss", { sessionId: id, undo: false });
+      if (!r.ok) { toast(`dismiss failed: HTTP ${r.status}`, { err: true }); btn.disabled = false; return; }
+      toast("session dismissed", { action: { label: "Undo", fn: () => post("/api/dismiss", { sessionId: id, undo: true }) } });
+    } catch (e) { toast("dismiss failed: " + e.message, { err: true }); btn.disabled = false; }
+  }
+  else if (action === "restore") {
+    btn.disabled = true;
+    try {
+      const r = await post("/api/dismiss", { sessionId: id, undo: true });
+      if (!r.ok) { toast(`restore failed: HTTP ${r.status}`, { err: true }); btn.disabled = false; }
+    } catch (e) { toast("restore failed: " + e.message, { err: true }); btn.disabled = false; }
+  }
+  else if (action === "result-clear") {
+    const st = nudgeState(id);
+    st.result = null; st.error = null;
+    renderBoard(snap);
+  }
+});
+$("maincol").addEventListener("input", (ev) => {
+  const ta = ev.target.closest('textarea[data-role="nudge-draft"]');
+  if (!ta) return;
+  const st = nudgeState(ta.dataset.sess);
+  st.draft = ta.value;
+  const send = document.querySelector(`[data-action="nudge-send"][data-sess="${CSS.escape(ta.dataset.sess)}"]`);
+  if (send) send.disabled = !st.draft.trim() || st.running;
+});
+$("maincol").addEventListener("focusin", (ev) => {
+  const ta = ev.target.closest('textarea[data-role="nudge-draft"]');
+  ui.focusSess = ta ? ta.dataset.sess : null;
+});
+
+/* ---------- live plumbing ----------
+   Two failure modes have to self-heal here, because a page left open across a
+   server restart hits both:
+
+   1. EventSource only auto-retries a DROPPED connection. On a fatal error — a
+      non-200 status or a wrong content-type — the spec says it sets
+      readyState=CLOSED and never reconnects again. Watching onerror alone would
+      leave the pill saying "reconnecting" forever while nothing reconnected.
+   2. The initial /api/fleet fetch is the ONLY thing that can raise the
+      "unreachable" screen, and the only thing that clears it is a pushed fleet
+      event. If the stream is closed, that push never comes and the screen is a
+      dead end until a manual reload.
+
+   So: own the reconnect explicitly, and poll while we have no stream. */
+let es = null;
+let reconnectDelay = 1000;
+let reviveTimer = null;
+let restarted = false;
+
+/* Compared against the id baked into this page, never against whatever id
+   happened to arrive first. */
+function bootIdChanged(id) { return !!id && id !== PAGE_BOOT; }
+
+/* The server mints a fresh CSRF token every boot, so an orphaned page's POSTs
+   would 403 with no visible cause. Say so plainly. Note this only disables
+   ACTIONS — the board is served over a token-free stream and its data is as
+   honest as ever, so it keeps updating. Freezing it here would leave stale
+   numbers on screen looking live, which is worse than the 403s. */
+function serverRestarted() {
+  if (restarted) return;
+  restarted = true;
+  setConn("stale", "server restarted · reload");
+  const b = $("restart-banner");
+  if (b) b.hidden = false;
+  if (snap) hideBoot();
+}
+$("restart-reload").addEventListener("click", () => location.reload());
+
+async function probeFleet() {
+  const r = await fetch("/api/fleet", { cache: "no-store" });
+  if (!r.ok) throw new Error("fleet " + r.status);
+  const d = await r.json();
+  if (bootIdChanged(d.bootId)) serverRestarted();
+  if (d && d.scanning) { if (!snap) showBoot("scanning"); }
+  else if (d && d.sessions) { snap = d; renderAll(); greetOnce(); }
+}
+
+function scheduleRevive() {
+  if (reviveTimer) return;
+  reviveTimer = setTimeout(() => {
+    reviveTimer = null;
+    connect();
+    reconnectDelay = Math.min(reconnectDelay * 2, 15000);   // back off, don't hammer
+  }, reconnectDelay);
+}
+
+/* A TCP connection can hang silently — held open, delivering nothing, never
+   firing onerror. Then the board sits there looking live while showing data
+   that stopped updating. The server beats every 20s; if three go missing the
+   stream is dead whatever the browser believes. (kimi cross-check) */
+let lastBeat = Date.now();
+function markAlive() { lastBeat = Date.now(); }
+setInterval(() => {
+  if (!es) return;
+  if (Date.now() - lastBeat > 65000) {
+    setConn("reconnecting", "stream silent · reconnecting");
+    lastBeat = Date.now();     // don't re-fire while the new stream opens
+    connect();
+  }
+}, 15000);
+
+function connect() {
+  try { if (es) es.close(); } catch {}
+  es = new EventSource("/events");
+  markAlive();
+
+  es.onopen = () => { setConn("live", "live"); reconnectDelay = 1000; markAlive(); };
+  es.addEventListener("hb", markAlive);
+
+  es.onerror = () => {
+    // CLOSED means the browser has given up for good — resurrect it ourselves.
+    if (es.readyState === EventSource.CLOSED) {
+      setConn("reconnecting", "reconnecting");
+      scheduleRevive();
+    } else {
+      setConn("reconnecting", "reconnecting");
+    }
+    // Whatever the stream is doing, find out if the server is actually there.
+    fetch("/api/ping", { cache: "no-store", signal: AbortSignal.timeout(8000) })
+      .then((r) => r.json())
+      .then((p) => { if (bootIdChanged(p.bootId)) serverRestarted(); })
+      .catch(() => { if (!snap) showBoot("unreachable"); });
+  };
+
+  es.addEventListener("fleet", (e) => {
+    markAlive();
+    let d; try { d = JSON.parse(e.data); } catch { return; }
+    if (bootIdChanged(d.bootId)) serverRestarted();   // warn, but never drop the data
+    snap = d;
+    if (!restarted) setConn("live", "live");
+    renderAll();
+    greetOnce();
+  });
+
+  es.addEventListener("scanning", () => { markAlive(); if (!snap) showBoot("scanning"); });
+}
+
+probeFleet().catch(() => { if (!snap) showBoot("unreachable"); });
+connect();
+
+/* The "unreachable" screen promised a retry; this is that retry. Poll while we
+   are boot-blocked so the page recovers on its own the moment the server is
+   back, instead of waiting for a human to hit reload. */
+setInterval(() => {
+  if (snap || $("boot").hidden) return;
+  probeFleet().catch(() => {});
+}, 3000);
+
+/* ---------- greeting: once per open, from real fleet numbers ---------- */
+let greeted = false;
+function greetingText(d) {
+  const h = new Date().getHours();
+  const tod = h < 5 ? "Burning the midnight oil, Patrick" : h < 12 ? "Good morning, Patrick" : h < 18 ? "Good afternoon, Patrick" : "Good evening, Patrick";
+  const t = d.totals;
+  const onBoard = (d.sessions || []).filter((s) => s.status !== "stale" && !s.dismissed);
+  const waiting = onBoard.filter((s) => (s.health?.advisories || []).some((a) => a.kind === "awaiting-input")).length;
+  const risk = onBoard.filter((s) => (s.health?.advisories || []).some((a) => a.kind === "unpushed-work")).length;
+  let attention = waiting
+    ? `${waiting} session${waiting === 1 ? " is" : "s are"} waiting on you`
+    : "nothing is blocked on you";
+  if (risk) attention += `, and ${risk} ${risk === 1 ? "carries" : "carry"} at-risk work`;
+  return `${tod}. The fleet stands at ${t.working} working and ${t.open} open — ${attention}.`;
+}
+function greetOnce() {
+  if (greeted || !snap || !snap.totals) return;
+  greeted = true;
+  const g = greetingText(snap);
+  chatLine("msg assistant", g);
+  capJarvisSet(g);
+  speak(g, { expressive: true });   // the greeting is a set-piece — worth v3's warmth
+}
+es.addEventListener("shepherd", (e) => {
+  try { onShepherdEvent(JSON.parse(e.data)); } catch {}
+});
+
+/* relative-time ticker */
+setInterval(() => {
+  document.querySelectorAll("[data-ago]").forEach((el) => { el.textContent = ago(el.dataset.ago); });
+  const sa = $("snap-age");
+  if (!sa.hidden && sa.dataset.gen) sa.textContent = "snapshot " + ago(sa.dataset.gen);
+}, 30000);
+
+/* ---------- jarvis dock ---------- */
+const chat = $("chat");
+const input = $("jarvis-input");
+let jarvisBusy = false;
+let speakOn = false;
+try { speakOn = localStorage.getItem("claudeos.speak") === "1"; } catch {}
+
+function chatLine(cls, text) {
+  $("chat-empty")?.remove();
+  const el = document.createElement("div");
+  el.className = cls;
+  el.textContent = text;
+  if (cls.startsWith("line")) el.title = text;
+  const nearBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 90;
+  chat.appendChild(el);
+  if (nearBottom) chat.scrollTop = chat.scrollHeight;
+  return el;
+}
+function setJState(t) { $("jstate").textContent = t; }
+
+/* ---------- caption plate — the present-moment voice readout (no chat box) ----------
+   The full ledger still accumulates in the Voice log bay pane via chatLine();
+   the plate shows only the live exchange and dims 12s after it settles. */
+let capDimTimer = null;
+function capWake() {
+  const c = $("caption");
+  c.classList.remove("dim");
+  if (capDimTimer) clearTimeout(capDimTimer);
+  capDimTimer = setTimeout(() => c.classList.add("dim"), 12000);
+}
+function capField() { $("field-empty").hidden = true; }
+function capHeard(text) {
+  const el = $("cap-heard");
+  if (!text) { el.hidden = true; return; }
+  el.hidden = false; capField();
+  el.innerHTML = `<span class="cap-k">YOU · ${esc(new Date().toTimeString().slice(0, 5))}</span>${esc(text)}`;
+  capWake();
+}
+function capJarvisSet(text) {
+  const el = $("cap-jarvis");
+  if (!text) { el.hidden = true; el.innerHTML = ""; return; }
+  el.hidden = false; capField();
+  el.innerHTML = `<span class="cap-k">JARVIS<span class="jp">応答</span></span>${esc(text)}`;
+  capWake();
+}
+function capJarvisAppend(text) {
+  const el = $("cap-jarvis");
+  if (el.hidden || !el.innerHTML) return capJarvisSet(text);
+  el.innerHTML += " " + esc(text);
+  capWake();
+}
+function capLine(text, err) {
+  const el = $("cap-line");
+  if (!text) { el.hidden = true; return; }
+  el.hidden = false;
+  el.className = "cap-line" + (err ? " err" : "");
+  el.textContent = text;
+  capWake();
+}
+
+/* ---------- systems bay — data on demand behind the bottom tabs ---------- */
+const BAY_TITLES = { board: "Mission board", shepherd: "Shepherd log", telemetry: "Token telemetry", mesh: "Model mesh", log: "Voice log" };
+const BAY_COUNTS = { board: "board-count", shepherd: "shep-count", telemetry: "tel-count", mesh: "mesh-count" };
+let bayOpen = null;
+function syncBayCount() {
+  $("bay-count").textContent = bayOpen && BAY_COUNTS[bayOpen] ? $(BAY_COUNTS[bayOpen]).textContent : "";
+}
+function openBay(name) {
+  bayOpen = name;
+  $("bay").hidden = false;
+  document.querySelectorAll("#bay .bay-pane").forEach((p) => { p.hidden = p.dataset.pane !== name; });
+  document.querySelectorAll("#baytabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.bay === name)));
+  $("bay-title").textContent = BAY_TITLES[name] || name;
+  syncBayCount();
+  if (name === "log") $("chat").scrollTop = $("chat").scrollHeight;
+}
+function closeBay() {
+  bayOpen = null;
+  $("bay").hidden = true;
+  document.querySelectorAll("#baytabs button").forEach((b) => b.setAttribute("aria-selected", "false"));
+}
+$("baytabs").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-bay]");
+  if (!b) return;
+  b.dataset.bay === bayOpen ? closeBay() : openBay(b.dataset.bay);
+});
+$("bay-close").addEventListener("click", closeBay);
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && bayOpen && !listening) closeBay();
+});
+
+/* ---------- CORE color — one adjustable hue drives the orb and the UI accent ----------
+   JS derives the rgb triplet (CSS can't) and stamps --accent-h/--accent-rgb on
+   :root; every accent surface uses those tokens, so the whole theme follows.
+   Semantic colors (amber waiting, red danger, blue info) stay fixed so user
+   color never changes meaning. The rim keeps the stock +113° hue offset that
+   produced the original lime→ice pairing. */
+const CORE_PRESETS = [
+  { h: 84, name: "lime" }, { h: 197, name: "jarvis ice" }, { h: 268, name: "violet" },
+  { h: 340, name: "rose" }, { h: 174, name: "teal" }, { h: 45, name: "amber" },
+];
+function hslToRgb(h, s, l) {
+  h = ((h % 360) + 360) % 360;
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+}
+let coreHue = 84;
+let ORB_CORE = [163, 230, 53], ORB_RIM = [79, 195, 247];   // canvas colors; retinted by applyAccent
+let orbRepaint = null;   // set by the orb renderer once it exists
+try { const h = parseInt(localStorage.getItem("claudeos.hue"), 10); if (!Number.isNaN(h)) coreHue = ((h % 360) + 360) % 360; } catch {}
+function applyAccent(h) {
+  coreHue = ((h % 360) + 360) % 360;
+  const root = document.documentElement.style;
+  root.setProperty("--accent-h", String(coreHue));
+  root.setProperty("--accent-rgb", hslToRgb(coreHue, 0.71, 0.55).join(", "));
+  ORB_CORE = hslToRgb(coreHue, 0.71, 0.55);
+  ORB_RIM = hslToRgb(coreHue + 113, 0.87, 0.64);
+  /* the orb renderer is defined further down the script — it registers this
+     hook so a reduced-motion (static) orb repaints in the new color. A direct
+     orbStill reference here would be a temporal-dead-zone crash on init. */
+  if (orbRepaint) orbRepaint();
+  const sw = $("core-sw");
+  if (sw) sw.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.h) === coreHue)));
+  const slider = $("core-hue");
+  if (slider && Number(slider.value) !== coreHue) slider.value = coreHue;
+}
+$("core-sw").innerHTML = CORE_PRESETS.map((p) =>
+  `<button type="button" data-h="${p.h}" style="--h:${p.h}" aria-pressed="false" aria-label="${esc(p.name)}" title="${esc(p.name)}"></button>`).join("");
+$("core-sw").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-h]");
+  if (!b) return;
+  applyAccent(Number(b.dataset.h));
+  try { localStorage.setItem("claudeos.hue", String(coreHue)); } catch {}
+});
+$("core-hue").addEventListener("input", () => {
+  applyAccent(Number($("core-hue").value));
+  try { localStorage.setItem("claudeos.hue", String(coreHue)); } catch {}
+});
+$("core-toggle").addEventListener("click", () => {
+  const pop = $("core-pop");
+  pop.hidden = !pop.hidden;
+  $("core-toggle").setAttribute("aria-pressed", String(!pop.hidden));
+  $("core-toggle").setAttribute("aria-expanded", String(!pop.hidden));
+});
+applyAccent(coreHue);   // stamp the persisted hue before anything accent-colored paints
+
+/* ---------- avatar (dot-matrix shimmer orb) ----------
+   Ported from the design reference shimmer-orb.html: fixed dot grid, wobbly
+   cloud mask (low-freq sines on the angle + soft edge falloff), independent
+   per-cell twinkle. Made stateful for Jarvis: thinking swirls faster, talking
+   pulses the radius off the speech timers (mouthPop), listening contracts and
+   calms. Honors prefers-reduced-motion by drawing one static frame per state. */
+/* The field: one full-stage canvas. The shimmer-cloud core (the Jarvis avatar,
+   kept from the original design) sits at 34%/52%; the top-3 sessions orbit it
+   on tilted ellipses as small shimmer nodes in their status color. Everything
+   drawn comes from fieldTop (real fleet data) and the voice state machine. */
+let avatarBase = "idle";      // idle | thinking (while a jarvis turn runs)
+let speakingCount = 0;        // active speechSynthesis utterances
+let listening = false;        // SpeechRecognition active
+const orb = { state: "idle", pop: 0 };
+const orbCv = $("avatar-orb");
+const orbCtx = orbCv.getContext("2d");
+const orbStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const orbSmooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+let orbT = 0, orbPhase = [], listenT = 0, fieldPulses = [], hoverNode = null;
+const FIELD_MOUSE = { x: -9e3, y: -9e3 };
+/* fixed orbit geometry per slot (top-1/2/3), matching the reference design */
+const ORBIT_SLOTS = [
+  { rx: 0.335, ry: 0.205, tilt: -0.34, speed: 0.085, ph: 0.7 },
+  { rx: 0.245, ry: 0.150, tilt: 0.46, speed: -0.062, ph: 2.9 },
+  { rx: 0.435, ry: 0.255, tilt: 0.10, speed: 0.047, ph: 4.6 },
+];
+const STATE_RGB = { working: null /* accent */, open: [79, 195, 247], waiting: [255, 214, 10], idle: [107, 115, 124] };
+const nodePhases = new Map();  // sessionId -> twinkle phases (stable across renders)
+function orbSize() {
+  const dpr = window.devicePixelRatio || 1;
+  orbCv.width = Math.round((orbCv.clientWidth || innerWidth) * dpr);
+  orbCv.height = Math.round((orbCv.clientHeight || innerHeight) * dpr);
+  orbPhase = Array.from({ length: 48 * 48 }, () => Math.random() * Math.PI * 2);
+}
+/* dot-matrix shimmer cloud — the original claudeos avatar, parameterized */
+function drawShimmer(cx, cy, base, t, coreRgb, rimRgb, phases, G, cell, dot, alphaMul) {
+  const half = (G * cell) / 2;
+  for (let gx = 0; gx < G; gx++) {
+    const x = cx - half + gx * cell + cell / 2;
+    for (let gy = 0; gy < G; gy++) {
+      const y = cy - half + gy * cell + cell / 2;
+      const dx = x - cx, dy = y - cy;
+      const dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+      const R = base * (1 + 0.14 * Math.sin(ang * 3 + t * 0.5)
+                          + 0.09 * Math.sin(ang * 5 - t * 0.35)
+                          + 0.06 * Math.sin(ang * 8 + t * 0.9));
+      const m = 1 - orbSmooth(R * 0.35, R, dist);
+      if (m <= 0) continue;
+      const p = phases[(gy * G + gx) % phases.length];
+      const tw = 0.5 + 0.3 * Math.sin(t * 2 + p) + 0.2 * Math.sin(t * 5.3 + p * 1.7);
+      const a = m * Math.max(0, Math.min(1, 0.2 + 0.8 * tw)) * alphaMul;
+      if (a <= 0.01) continue;
+      const mix = orbSmooth(0.55, 1, dist / (R || 1)) * 0.6;
+      orbCtx.fillStyle = `rgba(${(coreRgb[0] + (rimRgb[0] - coreRgb[0]) * mix) | 0},${(coreRgb[1] + (rimRgb[1] - coreRgb[1]) * mix) | 0},${(coreRgb[2] + (rimRgb[2] - coreRgb[2]) * mix) | 0},${a.toFixed(3)})`;
+      orbCtx.fillRect(x - dot / 2, y - dot / 2, dot, dot);
+    }
+  }
+}
+const fieldNodeAnim = new Map();  // slot index -> orbital angle progress
+function nodeScreenPos(i, W, H, cx, cy) {
+  const slot = ORBIT_SLOTS[i], S = Math.min(W, H);
+  const a = fieldNodeAnim.get(i) ?? slot.ph;
+  const RX = slot.rx * S, RY = slot.ry * S;
+  const lx = Math.cos(a) * RX, ly = Math.sin(a) * RY;
+  return {
+    x: cx + lx * Math.cos(slot.tilt) - ly * Math.sin(slot.tilt),
+    y: cy + lx * Math.sin(slot.tilt) + ly * Math.cos(slot.tilt),
+    RX, RY,
+  };
+}
+function orbDraw(t) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = orbCv.width / dpr, H = orbCv.height / dpr;
+  orbCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  orbCtx.clearRect(0, 0, W, H);
+  const s = orb.state;
+  const cx = W * 0.34, cy = H * 0.52, S = Math.min(W, H);
+  listenT += ((s === "listening" ? 1 : 0) - listenT) * 0.08;
+  const tt = t * (s === "thinking" ? 2.2 : s === "listening" ? 0.7 : 1);
+  orb.pop *= 0.88;
+  const talk = s === "talking" ? orb.pop * 0.12 + 0.03 * Math.abs(Math.sin(t * 7)) : 0;
+  const breathe = s === "thinking" ? 0.05 * Math.sin(t * 3.9) : 0.04 * Math.sin(tt * 0.6);
+
+  // orbit paths
+  fieldTop.forEach((n, i) => {
+    const slot = ORBIT_SLOTS[i];
+    const { RX, RY } = nodeScreenPos(i, W, H, cx, cy);
+    orbCtx.save(); orbCtx.translate(cx, cy); orbCtx.rotate(slot.tilt);
+    orbCtx.beginPath(); orbCtx.ellipse(0, 0, RX, RY, 0, 0, 6.2832);
+    orbCtx.strokeStyle = `rgba(231,236,240,${n.state === "waiting" ? 0.14 : 0.08})`;
+    orbCtx.lineWidth = 1; orbCtx.stroke();
+    orbCtx.restore();
+    // advance: working orbits fastest; waiting crawls (it is stuck on you); idle drifts
+    const mul = n.state === "working" ? 1.6 : n.state === "waiting" ? 0.2 : n.state === "open" ? 1 : 0.5;
+    fieldNodeAnim.set(i, (fieldNodeAnim.get(i) ?? slot.ph) + slot.speed * mul * 0.016 * Math.PI);
+  });
+
+  // speech pulses ripple out from the core while jarvis talks
+  if (s === "talking" && orb.pop > 0.9) fieldPulses.push({ r: S * 0.13, a: 0.26 });
+  fieldPulses = fieldPulses.filter((p) => p.a > 0.012 && p.r < S * 0.6);
+  fieldPulses.forEach((p) => {
+    p.r += 1.1; p.a *= 0.985;
+    orbCtx.beginPath(); orbCtx.arc(cx, cy, p.r, 0, 6.2832);
+    orbCtx.strokeStyle = `rgba(231,236,240,${p.a.toFixed(3)})`; orbCtx.lineWidth = 1; orbCtx.stroke();
+  });
+
+  // the core shimmer cloud (contracts + calms while listening)
+  const base = S * (0.115 - 0.015 * listenT) * (1 + breathe + talk);
+  const wob = { x: cx + Math.sin(tt * 0.25) * S * 0.008, y: cy + Math.cos(tt * 0.2) * S * 0.008 };
+  drawShimmer(wob.x, wob.y, base, tt, ORB_CORE, ORB_RIM, orbPhase, 48, Math.max(3, S * 0.006), 2, 1);
+  // waveform ring — modulated by the speech pulse, tightens when listening
+  orbCtx.beginPath();
+  const N = 72, CR = base * 1.5;
+  for (let i = 0; i <= N; i++) {
+    const th = (i / N) * 6.2832;
+    const amp = Math.sin(th * 5 + t * 2) * 1.6 * (s === "talking" ? 1.9 : 1) + orb.pop * 5;
+    const r = CR + 7 + amp;
+    const px = cx + Math.cos(th) * r, py = cy + Math.sin(th) * r;
+    i ? orbCtx.lineTo(px, py) : orbCtx.moveTo(px, py);
+  }
+  orbCtx.closePath();
+  orbCtx.strokeStyle = `rgba(231,236,240,${(0.16 + 0.4 * listenT).toFixed(3)})`;
+  orbCtx.lineWidth = 1; orbCtx.stroke();
+  orbCtx.font = "300 9px 'JetBrains Mono',monospace";
+  orbCtx.fillStyle = "rgba(231,236,240,0.3)";
+  orbCtx.fillText("CORE · 中枢", cx - 26, cy + CR + 26);
+
+  // session nodes — small shimmer clouds in status color
+  fieldTop.forEach((n, i) => {
+    const { x, y } = nodeScreenPos(i, W, H, cx, cy);
+    const rgb = n.state === "working" ? ORB_CORE : (STATE_RGB[n.state] || STATE_RGB.idle);
+    const hov = hoverNode === i;
+    const size = S * 0.02 * (hov ? 1.2 : 1);
+    if (!nodePhases.has(n.sessionId)) nodePhases.set(n.sessionId, Array.from({ length: 26 * 26 }, () => Math.random() * 6.2832));
+    drawShimmer(x, y, size * 2.2, t + i * 2.1, rgb, rgb.map((c) => Math.min(255, c + 60)), nodePhases.get(n.sessionId), 26, 2.6, 1.3, n.state === "idle" ? 0.6 : 1);
+    orbCtx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${hov ? 0.7 : 0.3})`;
+    orbCtx.lineWidth = 1;
+    orbCtx.beginPath(); orbCtx.arc(x, y, size * 2.2 + 5, 0, 6.2832); orbCtx.stroke();
+    if (n.state === "working") {           // reasoning arcs, like the reference's thinking state
+      const rot = t * 2.2;
+      for (let k = 0; k < 9; k++) {
+        const a0 = rot + (k * 6.2832) / 9;
+        orbCtx.beginPath(); orbCtx.arc(x, y, size * 2.2 + 11, a0, a0 + 0.42);
+        orbCtx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(0.2 + 0.5 * ((Math.sin(t * 4 + k) + 1) / 2)).toFixed(3)})`;
+        orbCtx.lineWidth = 1.3; orbCtx.stroke();
+      }
+    }
+    orbCtx.font = "400 9px 'JetBrains Mono',monospace";
+    orbCtx.fillStyle = `rgba(231,236,240,${hov ? 0.85 : 0.42})`;
+    orbCtx.fillText(`${n.idx} ${n.name.slice(0, 26).toUpperCase()}`, x + size * 2.2 + 12, y + 3);
+    orbCtx.fillStyle = n.state === "waiting" ? "rgba(255,214,10,0.8)" : "rgba(231,236,240,0.28)";
+    orbCtx.fillText(`${n.state.toUpperCase()} · ${STATUS_JP[n.state] || ""} · ${n.ago}`, x + size * 2.2 + 12, y + 16);
+    n._scr = { x, y, r: size * 2.2 + 14 };   // hit target for hover/click
+  });
+}
+/* hover + click: the orbiting nodes are real controls */
+orbCv.addEventListener("pointermove", (e) => {
+  FIELD_MOUSE.x = e.clientX; FIELD_MOUSE.y = e.clientY;
+  let hov = null;
+  fieldTop.forEach((n, i) => { if (n._scr && Math.hypot(e.clientX - n._scr.x, e.clientY - n._scr.y) < Math.max(24, n._scr.r)) hov = i; });
+  hoverNode = hov;
+  orbCv.style.cursor = hov != null ? "pointer" : "default";
+});
+orbCv.addEventListener("click", () => {
+  if (hoverNode == null || !fieldTop[hoverNode]) return;
+  const id = fieldTop[hoverNode].sessionId;
+  openBay("board");
+  const row = document.getElementById("s-" + id);
+  if (row) { row.scrollIntoView({ behavior: "smooth", block: "center" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1600); }
+});
+orbSize();
+addEventListener("resize", orbSize);
+orbRepaint = () => { if (orbStill) orbDraw(0); };   // static (reduced-motion) repaint hook
+if (orbStill) orbDraw(0);
+else requestAnimationFrame(function orbFrame(ms) { orbT = ms / 1000; orbDraw(orbT); requestAnimationFrame(orbFrame); });
+/* local clock on the left rail — real time, updated once a second */
+setInterval(() => { const el = $("vclock"); if (el) el.textContent = new Date().toTimeString().slice(0, 8) + " · LOCAL"; }, 1000);
+function refreshAvatar() {
+  let state = avatarBase;
+  if (speakingCount > 0) state = "talking";
+  else if (listening) state = "listening";
+  orb.state = state;
+  document.body.classList.toggle("is-listening", state === "listening");
+  $("avatar-state").textContent = "状態 · " + (state === "idle" ? "idle" : state + "…");
+  if (orbStill) orbDraw(0);   // static mode: repaint once so the state change shows
+}
+function mouthPop() { orb.pop = 1; }   // speech timers pulse the core instead of an svg mouth
+
+/* ---------- voice selection (best available en-GB) ---------- */
+/* declared up here because pickVoice() reads it on the first synchronous pass,
+   before the /api/tts/status probe below has resolved */
+let ttsAvailable = false;
+let chosenVoice = null;
+function rankVoice(v) {
+  const n = v.name || "";
+  if (/natural|online/i.test(n)) return 0;               // Edge neural (Sonia, Ryan, …)
+  if (/google uk english female/i.test(n)) return 1;
+  if (/google uk english male/i.test(n)) return 2;
+  return 3;                                              // any other en-GB
+}
+function pickVoice() {
+  if (!("speechSynthesis" in window)) return;
+  const gb = speechSynthesis.getVoices().filter((v) => /en[-_]gb/i.test(v.lang || ""));
+  const sel = $("voice-select");
+  // A premium provider speaks instead of the browser, so offering a browser
+  // voice here would name a voice you never hear. Keep the pick as the silent
+  // fallback; the dock names the real one.
+  if (ttsAvailable) sel.hidden = true;
+  if (!gb.length) { sel.hidden = true; chosenVoice = null; return; }
+  gb.sort((a, b) => rankVoice(a) - rankVoice(b) || a.name.localeCompare(b.name));
+  let saved = null;
+  try { saved = localStorage.getItem("claudeos.voice"); } catch {}
+  chosenVoice = gb.find((v) => v.name === saved) || gb[0];
+  sel.hidden = false;
+  sel.innerHTML = gb.map((v) =>
+    `<option value="${esc(v.name)}"${v.name === chosenVoice.name ? " selected" : ""}>${esc(v.name.replace(/^(Microsoft|Google)\s*/, "").replace(/\s*[-(].*$/, ""))} (${esc(v.lang)})</option>`).join("");
+}
+$("voice-select").addEventListener("change", () => {
+  try { localStorage.setItem("claudeos.voice", $("voice-select").value); } catch {}
+  pickVoice();
+});
+if ("speechSynthesis" in window) {
+  speechSynthesis.onvoiceschanged = pickVoice;
+  pickVoice();
+}
+
+/* premium neural TTS (server-proxied, e.g. ElevenLabs) with browser
+   speechSynthesis as the fallback. /api/tts/status says whether a provider
+   key is configured; audio playback drives the avatar mouth on a timer
+   since <audio> has no word-boundary events. (ttsAvailable is declared with the
+   voice-selection block above, which reads it before this probe resolves.) */
+let ttsAudio = null;
+let ttsMouthTimer = null;
+/* The greeting arrives on the FIRST SSE fleet event — near-instant on connect —
+   which reliably beats both async voice setups: this status probe (so
+   ttsAvailable was still false) and voiceschanged (so chosenVoice was still
+   null and the browser default — a stock female voice — spoke the first line).
+   Nothing may speak until we KNOW which voice should. speak() awaits these. */
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/* Run fn once on the first real user interaction, then unbind every listener.
+   Autoplay unblocks on ANY gesture — pointer OR key — so a user who Tabs into
+   the input before clicking still gets their audio. (Fable council review F5.) */
+function onFirstGesture(fn) {
+  const go = () => {
+    window.removeEventListener("pointerdown", go);
+    window.removeEventListener("keydown", go);
+    fn();
+  };
+  window.addEventListener("pointerdown", go, { once: true });
+  window.addEventListener("keydown", go, { once: true });
+}
+function showVoiceName(s) {
+  const n = $("voice-name");
+  n.textContent = "voice · " + (s.voiceName || "premium");
+  n.title = "Jarvis speaks through " + (s.provider || "a neural provider") +
+    " (" + (s.voiceName || s.voice) + "). The browser voice is the fallback if it fails.";
+  n.hidden = false;
+}
+const ttsProbe = fetch("/api/tts/status").then((r) => r.json()).then((s) => {
+  ttsAvailable = !!s.available;
+  if (ttsAvailable) {
+    // Retire the browser picker; it stays wired as the silent fallback.
+    showVoiceName(s);
+    // The name is resolved server-side and may not be ready on the first probe
+    // (it's looked up lazily so availability can return instantly). Poll a few
+    // times, purely to upgrade the label from "premium" to the real name.
+    if (!s.voiceName) {
+      let tries = 0;
+      const poll = setInterval(() => {
+        if (tries++ > 5) return clearInterval(poll);
+        fetch("/api/tts/status").then((r) => r.json()).then((s2) => {
+          if (s2.voiceName) { showVoiceName(s2); clearInterval(poll); }
+        }).catch(() => {});
+      }, 1500);
+    }
+  }
+  pickVoice();
+}).catch(() => {});   // resolves either way — speak() must never hang on it
+const voicesReady = ("speechSynthesis" in window)
+  ? new Promise((res) => {
+      if (speechSynthesis.getVoices().length) return res();
+      const cap = setTimeout(res, 1500);   // some engines never fire the event
+      speechSynthesis.addEventListener("voiceschanged", () => { clearTimeout(cap); pickVoice(); res(); }, { once: true });
+    })
+  : Promise.resolve();
+function stopTtsAudio() {
+  if (ttsAudio) { try { ttsAudio.pause(); } catch {} ttsAudio = null; }
+  if (ttsMouthTimer) { clearInterval(ttsMouthTimer); ttsMouthTimer = null; }
+}
+// play an mp3 blob and drive the avatar mouth — shared by on-demand TTS and the
+// precomputed brief audio
+function playTtsBlob(blob, settle) {
+  stopTtsAudio();
+  const a = new Audio(URL.createObjectURL(blob));
+  ttsAudio = a;
+  a.onplay = () => {
+    speakingCount++; refreshAvatar();
+    ttsMouthTimer = setInterval(mouthPop, 190);
+  };
+  const done = () => { stopTtsAudio(); settle(); };
+  a.onended = done;
+  a.onerror = done;
+  return a.play();
+}
+function speakViaTts(text, settle, expressive, cheap) {
+  return fetch("/api/tts", {
+    method: "POST",
+    headers: { "content-type": "application/json", "X-ClaudeOS-Token": TOKEN },
+    // set-pieces → expressive v3; chat → fast turbo; cheap → down-tier fleet voice
+    body: JSON.stringify({ text, expressive: !!expressive, cheap: !!cheap }),
+  }).then((r) => {
+    if (!r.ok) throw new Error("tts " + r.status);
+    return r.blob();
+  }).then((blob) => playTtsBlob(blob, settle));
+}
+async function speak(text, opts) {
+  if (!speakOn) return;
+  // whole-message speech (greeting, shepherd alert, fleet brief) interrupts
+  // any sentence-streamed chat audio still queued or playing
+  ttsCancel();
+  const expressive = !!(opts && opts.expressive);
+  const cheap = !!(opts && opts.cheap);
+  const settle = () => { speakingCount = Math.max(0, speakingCount - 1); refreshAvatar(); maybeAutoListen(); };
+  // Deterministic voice choice: wait until we know whether the premium voice
+  // exists (bounded — a hung probe must not mute jarvis forever).
+  await Promise.race([ttsProbe, wait(4000)]);
+  if (ttsAvailable) {
+    try {
+      await speakViaTts(text, settle, expressive, cheap);
+      return;
+    } catch (err) {
+      // Autoplay block: the premium audio was DENIED, not broken. Retry the
+      // whole utterance on the first gesture — falling back to synthesis here
+      // is what put the stock voice on the greeting.
+      if (err && err.name === "NotAllowedError") {
+        onFirstGesture(() => speak(text, opts));   // deliver on the first interaction
+        return;
+      }
+      // genuine provider failure (5xx, network) → browser fallback below
+    }
+  }
+  // Never let the fallback speak with the engine's default (female) voice just
+  // because the en-GB list hadn't loaded yet.
+  await Promise.race([voicesReady, wait(1500)]);
+  speakViaSynthesis(text, settle);
+}
+function speakViaSynthesis(text, settle) {
+  if (!("speechSynthesis" in window)) return settle();
+  // Never speak with a null voice: the Web Speech spec then uses the engine
+  // DEFAULT, which is the stock female voice this whole fix exists to avoid.
+  // One last attempt to resolve an en-GB voice; if none exists, stay silent
+  // rather than speak in the wrong voice. (gpt-5.6-sol council review #7)
+  if (!chosenVoice) pickVoice();
+  if (!chosenVoice) return settle();
+  const u = new SpeechSynthesisUtterance(text);
+  u.voice = chosenVoice;
+  u.lang = chosenVoice.lang || "en-GB";
+  u.onstart = () => { speakingCount++; refreshAvatar(); };
+  u.onboundary = mouthPop;
+  u.onend = settle;
+  u.onerror = (e) => {
+    // autoplay policy: speech before the first user gesture is "not-allowed" —
+    // hold the line and deliver it on the first interaction instead
+    if (e.error === "not-allowed") {
+      onFirstGesture(() => speakViaSynthesis(text, settle));
+      return;
+    }
+    settle();
+  };
+  speechSynthesis.speak(u);
+}
+
+/* ---------- sentence-streaming TTS for live Jarvis chat ----------
+   NDJSON text events are whole content BLOCKS (a turn can carry several,
+   interleaved with tool calls), and the old flow spoke each block WHOLE —
+   one /api/tts round-trip per block, so nothing was heard until the block
+   finished (and block N+1's playback cut block N off mid-word). Now each
+   completed sentence is POSTed to /api/tts as its own request the moment it
+   closes, and the clips are queued and played strictly IN ORDER (clips may
+   land out of order; playback may not). The first sentence starts speaking
+   while the model is still writing.
+   Honest scope: the provider's /stream endpoint already delivers chunked
+   audio — this removes the wait-for-full-reply; it does NOT change TTS TTFB
+   for a single utterance. Only the fast chat path (server-side
+   TTS_MODEL_FAST — no expressive/cheap flag) is sentence-split: expressive
+   set-pieces (the greeting) and the cheap fleet brief stay whole-message.
+   With no provider key the same sentence stream feeds browser
+   speechSynthesis, which queues utterances natively — degradation, not death. */
+
+/* Sentence-boundary heuristic — deliberately small, and honest about being a
+   heuristic. Splits on . ! ? : followed by whitespace/end (closing
+   quotes/parens may intervene), EXCEPT:
+     - decimals / versions / times (3.14, v2.5, 12:30): between digits
+     - ellipsis (...): a dot adjacent to another dot
+     - a short abbreviation allowlist (Mr. Dr. e.g. i.e. vs. etc. …)
+     - initials (J. R. R. Tolkien): a single capital letter + dot
+   Known losses, both benign: "No. 5" at a genuine boundary won't split, and
+   "e.g." ending a real sentence is held to the next boundary or the flush
+   timer — a delayed clip, never lost text. */
+const TTS_ABBREV = /^(Mr|Mrs|Ms|Mx|Dr|St|Prof|Sr|Jr|vs|etc|No|Nos|Fig|Figs|Eq|ca|approx|dept|est|min|max|e\.g|i\.e|cf|al)$/;
+function splitSentences(buf, flushAll) {
+  const out = [];
+  const re = /[.!?:]/g;
+  let m, cut = 0;
+  while ((m = re.exec(buf))) {
+    const k = m.index, ch = m[0], prev = buf[k - 1] || "", next = buf[k + 1] || "";
+    if (/\d/.test(prev) && /\d/.test(next)) continue;          // 3.14 · 12:30
+    if (ch === ".") {
+      if (prev === "." || next === ".") continue;              // ellipsis
+      const w = (buf.slice(0, k).match(/([\p{L}\p{N}.]+)$/u) || [0, ""])[1];
+      if (w && (TTS_ABBREV.test(w) || /^[\p{Lu}]$/u.test(w))) continue;   // abbrev / initial
+    }
+    let end = k + 1;
+    while (end < buf.length && /["'”’)\]]/.test(buf[end])) end++;
+    if (end < buf.length && !/\s/.test(buf[end])) continue;    // "word.Next", URLs
+    const s = buf.slice(cut, end).trim();
+    if (s) out.push(s);
+    cut = end;
+  }
+  const rest = buf.slice(cut);
+  if (flushAll) {
+    const s = rest.trim();
+    return { sentences: s ? [...out, s] : out, rest: "" };
+  }
+  return { sentences: out, rest };
+}
+
+/* Queue state. gen is bumped on every cancel/turn start, so in-flight fetches
+   from a dead turn drop their clips instead of speaking out of turn.
+   clipCounted tracks whether the live clip already bumped speakingCount (its
+   onplay), so cancel/settle never double-count the avatar state. */
+const ttsStream = {
+  gen: 0, active: false, buf: "", seq: 0, nextPlay: 0,
+  ready: new Map(), playing: false, blocked: false, clipCounted: false,
+  flushTimer: null, backend: null,
+};
+function ttsStreamDrained() {
+  return !ttsStream.active && !ttsStream.playing && !ttsStream.ready.size && !ttsStream.buf.trim();
+}
+function ttsCancel() {
+  ttsStream.gen++;
+  ttsStream.active = false;
+  ttsStream.buf = "";
+  ttsStream.seq = 0;
+  ttsStream.nextPlay = 0;
+  ttsStream.ready.clear();
+  ttsStream.blocked = false;
+  if (ttsStream.flushTimer) { clearTimeout(ttsStream.flushTimer); ttsStream.flushTimer = null; }
+  stopTtsAudio();
+  if (ttsStream.playing) {
+    ttsStream.playing = false;
+    if (ttsStream.clipCounted) { ttsStream.clipCounted = false; speakingCount = Math.max(0, speakingCount - 1); }
+  }
+  refreshAvatar();
+}
+function ttsDrain() {
+  if (ttsStream.playing || ttsStream.blocked) return;
+  const blob = ttsStream.ready.get(ttsStream.nextPlay);
+  if (!blob) return;
+  ttsStream.ready.delete(ttsStream.nextPlay);
+  ttsStream.nextPlay++;
+  ttsStream.playing = true;
+  ttsStream.clipCounted = false;
+  const gen = ttsStream.gen;
+  let settled = false;
+  const settle = () => {
+    if (settled) return;
+    settled = true;
+    ttsStream.playing = false;
+    if (ttsStream.clipCounted) { ttsStream.clipCounted = false; speakingCount = Math.max(0, speakingCount - 1); }
+    refreshAvatar();
+    if (gen !== ttsStream.gen) return;         // cancelled mid-clip
+    ttsDrain();
+    if (ttsStreamDrained()) maybeAutoListen();
+  };
+  const p = playTtsBlob(blob, settle);
+  if (ttsAudio) ttsAudio.addEventListener("play", () => { ttsStream.clipCounted = true; }, { once: true });
+  // the play() promise can resolve AFTER a cancel — never let a dead clip start
+  if (p && p.then) p.then(() => { if (gen !== ttsStream.gen) { stopTtsAudio(); settle(); } });
+  if (p && p.catch) p.catch((err) => {
+    if (gen !== ttsStream.gen) return settle();
+    if (err && err.name === "NotAllowedError") {
+      // autoplay gate — hold the clip and resume the queue on the first gesture
+      ttsStream.playing = false;
+      settled = true;
+      ttsStream.nextPlay--;
+      ttsStream.ready.set(ttsStream.nextPlay, blob);
+      ttsStream.blocked = true;
+      onFirstGesture(() => { ttsStream.blocked = false; ttsDrain(); });
+    } else settle();
+  });
+}
+function ttsSpeakSentence(text) {
+  const gen = ttsStream.gen, seq = ttsStream.seq++;
+  const synth = () => speakViaSynthesis(text, () => {
+    speakingCount = Math.max(0, speakingCount - 1);
+    refreshAvatar();
+    if (ttsStreamDrained()) maybeAutoListen();
+  });
+  // the backend is decided once per turn (premium vs browser) — a turn never
+  // mixes voices unless the premium path provably fails mid-turn
+  (ttsStream.backend
+    ? Promise.resolve(ttsStream.backend)
+    : Promise.race([ttsProbe, wait(4000)]).then(() => (ttsStream.backend = ttsAvailable ? "premium" : "synth"))
+  ).then((backend) => {
+    if (gen !== ttsStream.gen || !speakOn) return;
+    if (backend !== "premium") return synth();
+    fetch("/api/tts", {
+      method: "POST",
+      headers: { "content-type": "application/json", "X-ClaudeOS-Token": TOKEN },
+      // no expressive/cheap flags → the server speaks this on TTS_MODEL_FAST
+      body: JSON.stringify({ text }),
+    }).then((r) => {
+      if (!r.ok) throw new Error("tts " + r.status);
+      return r.blob();
+    }).then((blob) => {
+      if (gen !== ttsStream.gen || !speakOn) return;
+      ttsStream.ready.set(seq, blob);
+      ttsDrain();
+    }).catch((err) => {
+      if (gen !== ttsStream.gen || !speakOn) return;
+      // provider failure mid-turn: the words are not lost — this sentence
+      // drops to the browser voice; later sentences retry the premium path
+      console.warn("claudeos: sentence TTS failed, browser fallback:", err && err.message);
+      synth();
+    });
+  });
+}
+function ttsFlush() {
+  if (ttsStream.flushTimer) { clearTimeout(ttsStream.flushTimer); ttsStream.flushTimer = null; }
+  if (!ttsStream.buf.trim()) return;
+  const { sentences } = splitSentences(ttsStream.buf, true);
+  ttsStream.buf = "";
+  for (const s of sentences) ttsSpeakSentence(s);
+}
+function ttsFeed(text) {
+  if (!speakOn) return;
+  ttsStream.buf += (ttsStream.buf ? " " : "") + text;
+  const { sentences, rest } = splitSentences(ttsStream.buf, false);
+  ttsStream.buf = rest;
+  for (const s of sentences) ttsSpeakSentence(s);
+  // tail flush: a fragment with no closing punctuation (list items, "OK") is
+  // spoken ~600ms after the last text arrives instead of waiting for turn end
+  if (ttsStream.flushTimer) clearTimeout(ttsStream.flushTimer);
+  if (rest.trim()) {
+    const g = ttsStream.gen;
+    ttsStream.flushTimer = setTimeout(() => { if (g === ttsStream.gen) ttsFlush(); }, 600);
+  }
+}
+
+/* ---------- conversation (hands-free) mode ---------- */
+let convMode = false;
+function maybeAutoListen() {
+  const audioBusy = () =>
+    (ttsAudio && !ttsAudio.paused) ||
+    ("speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending));
+  if (!convMode || jarvisBusy || listening || audioBusy()) return;
+  setTimeout(() => {   // small settle gap so we never hear our own audio tail
+    if (!convMode || jarvisBusy || listening || audioBusy()) return;
+    startListening();
+  }, 400);
+}
+
+let typingEl = null;
+function showTyping() {
+  if (typingEl) return;
+  typingEl = chatLine("typing", "");
+  typingEl.innerHTML = 'jarvis is thinking <span class="d">·</span><span class="d">·</span><span class="d">·</span>';
+}
+function hideTyping() { typingEl?.remove(); typingEl = null; }
+
+async function sendJarvis(message) {
+  if (!message.trim()) return;
+  if (jarvisBusy) { chatLine("line err", "Jarvis is mid-thought · wait for the current turn to finish"); return; }
+  jarvisBusy = true;
+  $("jarvis-send").disabled = true;
+  setJState("thinking…");
+  avatarBase = "thinking";
+  refreshAvatar();
+  chatLine("msg user", message);
+  capHeard(message);
+  capJarvisSet("");
+  capLine("");
+  input.value = "";
+  input.style.height = "";
+  showTyping();
+  // a new user message cancels any queued/playing reply audio, then starts a
+  // fresh sentence stream for this turn (fresh backend probe, fresh ordering)
+  ttsCancel();
+  ttsStream.active = true;
+  ttsStream.backend = null;
+  try {
+    const r = await post("/api/jarvis", { message });
+    if (r.status === 409) { hideTyping(); chatLine("line err", "Jarvis is mid-thought (409) · try again when the current turn finishes"); capLine("jarvis is mid-thought · try again shortly", true); return; }
+    if (!r.ok || !r.body) { hideTyping(); chatLine("line err", `jarvis request failed: HTTP ${r.status}`); capLine(`jarvis request failed: HTTP ${r.status}`, true); return; }
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    const handle = (obj) => {
+      hideTyping();
+      if (obj.type === "text" && obj.text) { chatLine("msg assistant", obj.text); capJarvisAppend(obj.text); ttsFeed(obj.text); }
+      else if (obj.type === "tool") { chatLine("line tool", `· ${obj.name || "tool"} ${obj.detail || ""}`.trim()); capLine(`· ${obj.name || "tool"} ${obj.detail || ""}`.trim()); showTyping(); }
+      else if (obj.type === "done") {
+        const cost = obj.costUsd != null ? "$" + Number(obj.costUsd).toFixed(obj.costUsd < 0.1 ? 3 : 2) : "";
+        const dur = obj.durationMs != null ? (obj.durationMs / 1000).toFixed(1) + "s" : "";
+        chatLine("line meta", ["done", cost, dur].filter(Boolean).join(" · "));
+        capLine(["done", cost, dur].filter(Boolean).join(" · "));
+      }
+      else if (obj.type === "error") { chatLine("line err", "jarvis error: " + (obj.error || "unknown")); capLine("jarvis error: " + (obj.error || "unknown"), true); }
+      else if (obj.type === "init") { /* conversation session id, server-side continuity */ }
+    };
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line) continue;
+        try { handle(JSON.parse(line)); } catch { /* partial or non-JSON line */ }
+      }
+    }
+    const rest = buf.trim();
+    if (rest) { try { handle(JSON.parse(rest)); } catch {} }
+  } catch (e) {
+    chatLine("line err", "jarvis stream failed: " + e.message);
+    capLine("jarvis stream failed: " + e.message, true);
+  } finally {
+    hideTyping();
+    // turn over: close the sentence stream and speak the tail (unpunctuated
+    // fragments, or a sentence the flush timer was still holding)
+    ttsStream.active = false;
+    ttsFlush();
+    jarvisBusy = false;
+    $("jarvis-send").disabled = false;
+    setJState("ready");
+    avatarBase = "idle";
+    refreshAvatar();
+    maybeAutoListen();
+  }
+}
+
+$("jarvis-form").addEventListener("submit", (e) => { e.preventDefault(); sendJarvis(input.value); });
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendJarvis(input.value); }
+});
+input.addEventListener("input", () => {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 120) + "px";
+});
+
+$("jarvis-reset").addEventListener("click", async () => {
+  try {
+    const r = await post("/api/jarvis/reset", {});
+    if (r.ok) {
+      chat.innerHTML = "";
+      chatLine("line meta", "conversation reset · jarvis starts fresh");
+      capHeard(""); capJarvisSet(""); capLine("");
+      $("field-empty").hidden = false;
+      if ("speechSynthesis" in window) speechSynthesis.cancel();
+      ttsCancel();
+    } else toast(`reset failed: HTTP ${r.status}`, { err: true });
+  } catch (e) { toast("reset failed: " + e.message, { err: true }); }
+});
+
+function renderSpeakToggle() {
+  const b = $("speak-toggle");
+  b.setAttribute("aria-pressed", String(speakOn));
+  b.innerHTML = speakOn ? 'VOICE&nbsp;ON' : 'VOICE&nbsp;OFF';
+}
+$("speak-toggle").addEventListener("click", () => {
+  speakOn = !speakOn;
+  try { localStorage.setItem("claudeos.speak", speakOn ? "1" : "0"); } catch {}
+  renderSpeakToggle();
+  if (!speakOn) {
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    ttsCancel();   // mute kills the pending sentence queue + in-flight audio
+  }
+});
+renderSpeakToggle();
+if (!("speechSynthesis" in window)) $("speak-toggle").hidden = true;
+
+/* instant spoken fleet brief — precomputed server-side (deterministic, no model
+   in the hot path), spoken on the fast turbo model so first words land in ~1s */
+let briefing = false;
+async function briefMe() {
+  if (briefing) return;
+  briefing = true;
+  const b = $("brief-btn");
+  b.classList.add("busy");
+  try {
+    const r = await fetch("/api/brief", { cache: "no-store" });
+    const j = await r.json();
+    if (!j || !j.text) { toast(j && j.scanning ? "still scanning the fleet…" : "no brief available yet"); return; }
+    chatLine("msg assistant", j.text);
+    capJarvisSet(j.text);
+    if (!speakOn) { toast("brief shown · turn on the speaker to hear it"); return; }
+    // Precomputed brief audio → playback-only (instant). On a miss (202), fall
+    // back to on-demand cheap-tier TTS. Triggered by a click/hotkey, so autoplay
+    // is already unblocked.
+    const settle = () => { speakingCount = Math.max(0, speakingCount - 1); refreshAvatar(); maybeAutoListen(); };
+    try {
+      const ar = await fetch("/api/brief/audio", { cache: "no-store" });
+      if (ar.ok && (ar.headers.get("content-type") || "").includes("audio")) {
+        await playTtsBlob(await ar.blob(), settle);
+        return;
+      }
+    } catch { /* fall through to on-demand */ }
+    speak(j.text, { cheap: true });   // down-tier voice for the fleet readout
+  } catch (e) { toast("brief failed: " + e.message, { err: true }); }
+  finally { briefing = false; b.classList.remove("busy"); }
+}
+$("brief-btn").addEventListener("click", briefMe);
+window.addEventListener("keydown", (e) => {
+  if (e.code === "KeyB" && e.ctrlKey && e.shiftKey) { e.preventDefault(); briefMe(); }
+});
+
+/* voice input — continuous dictation that never cuts you off mid-thought.
+   The old version set continuous=false and SENT on the first final segment, so
+   the first natural pause both ended recognition and fired the message. Now
+   recognition stays open until YOU end it (mic button / hotkey); final segments
+   accumulate into the input box live, and NOTHING is sent until you send it.
+   Hands-free conversation mode layers a forgiving silence timer on top to
+   auto-send. */
+const SRCls = window.SpeechRecognition || window.webkitSpeechRecognition;
+const micBtn = $("mic-btn");
+let rec = null;
+let dictated = "";          // committed final text for the current dictation
+let silenceTimer = null;
+let dictationGen = 0;       // bumped each start — stale Scribe results are dropped
+
+/* Scribe audio capture runs ALONGSIDE webkit: webkit gives the instant live
+   preview, Scribe gives the clean final transcript (punctuation, no cut-off,
+   filler tidied) — the Wispr-grade result. Best-effort: if the mic is denied or
+   the key lacks the STT scope, we silently keep the webkit text. */
+let mediaRec = null, micStream = null, audioChunks = [];
+let sttOn = true;           // flips off permanently if /api/stt proves unavailable
+
+async function startAudioCapture() {
+  if (!sttOn || !ttsAvailable || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return;
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+    mediaRec = new MediaRecorder(micStream);
+    mediaRec.ondataavailable = (e) => { if (e.data && e.data.size) audioChunks.push(e.data); };
+    mediaRec.start();
+  } catch { micStream = null; mediaRec = null; }   // denied → webkit-only
+}
+function stopAudioCapture() {
+  return new Promise((resolve) => {
+    const mr = mediaRec; mediaRec = null;
+    const stream = micStream; micStream = null;
+    const release = () => { if (stream) stream.getTracks().forEach((t) => t.stop()); };
+    if (!mr || mr.state === "inactive") { release(); return resolve(null); }
+    mr.onstop = () => { release(); resolve(audioChunks.length ? new Blob(audioChunks, { type: mr.mimeType || "audio/webm" }) : null); };
+    try { mr.stop(); } catch { release(); resolve(null); }
+  });
+}
+async function transcribeViaScribe(blob) {
+  if (!blob) return null;
+  try {
+    const r = await fetch("/api/stt", {
+      method: "POST",
+      headers: { "content-type": blob.type || "audio/webm", "X-ClaudeOS-Token": TOKEN },
+      body: blob,
+    });
+    if (r.status === 503 || r.status === 502) { sttOn = false; return null; }   // no scope → stop trying this session
+    if (!r.ok) return null;
+    return ((await r.json()).text || "").trim() || null;
+  } catch { return null; }
+}
+
+async function stopListening(send) {
+  const wasListening = listening;
+  const gen = dictationGen;
+  listening = false;
+  if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+  if (rec) { rec.onend = null; try { rec.stop(); } catch {} rec = null; }
+  micBtn.classList.remove("listening");
+  micBtn.setAttribute("aria-pressed", "false");
+  refreshAvatar();
+  if (!wasListening) return;
+  // Prefer Scribe's clean transcript; fall back to the live webkit draft.
+  const blob = await stopAudioCapture();
+  let text = input.value.trim();
+  if (blob) {
+    micBtn.classList.add("busy");
+    const clean = await transcribeViaScribe(blob);
+    micBtn.classList.remove("busy");
+    if (dictationGen !== gen) return;   // user restarted mid-transcription — drop this
+    if (clean) { text = clean; input.value = clean; input.dispatchEvent(new Event("input")); }
+  }
+  if (send && text) sendJarvis(text);
+}
+
+function buildRec() {
+  const r = new SRCls();
+  r.continuous = true;        // do NOT stop on a pause — this is the cutoff fix
+  r.interimResults = true;
+  r.lang = navigator.language || "en-GB";
+  r.onresult = (e) => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const res = e.results[i];
+      if (res.isFinal) dictated += res[0].transcript + " ";
+      else interim += res[0].transcript;
+    }
+    input.value = (dictated + interim).replace(/\s+/g, " ").trimStart();
+    input.dispatchEvent(new Event("input"));   // grow the textarea to fit
+    if (convMode) {   // hands-free: send only after a real, forgiving pause
+      if (silenceTimer) clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(() => { if (listening) stopListening(true); }, 2500);
+    }
+  };
+  r.onerror = (ev) => { if (ev.error !== "no-speech" && ev.error !== "aborted") stopListening(false); };
+  // the engine ends itself every ~60s or on a blip — while the user is still
+  // dictating, transparently spin up a fresh one so it feels endless
+  r.onend = () => { if (listening) { rec = buildRec(); try { rec.start(); } catch {} } };
+  return r;
+}
+
+function startListening() {
+  if (!SRCls || listening) return;
+  dictationGen++;
+  dictated = input.value ? input.value.trim() + " " : "";   // keep any typed text
+  listening = true;
+  micBtn.classList.add("listening");
+  micBtn.setAttribute("aria-pressed", "true");
+  refreshAvatar();
+  startAudioCapture();          // parallel Scribe capture (best-effort)
+  rec = buildRec();
+  try { rec.start(); } catch { stopListening(false); }
+}
+
+// Manual dictation stops WITHOUT sending — you review and press Send/Enter, so a
+// premature send is impossible. Conversation mode is the auto-send path.
+function toggleDictation() { listening ? stopListening(false) : startListening(); }
+
+if (!SRCls) { micBtn.hidden = true; $("conv-toggle").hidden = true; }
+else {
+  micBtn.setAttribute("aria-pressed", "false");
+  micBtn.title = "Speak to Jarvis (Ctrl+Shift+Space)";
+  micBtn.addEventListener("click", toggleDictation);
+  // Page-level hotkey: toggle listening from anywhere in the app. (A truly
+  // global hotkey that works when claudeos is unfocused needs the desktop app.)
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && e.ctrlKey && e.shiftKey) { e.preventDefault(); toggleDictation(); }
+    else if (e.key === "Escape" && listening) { e.preventDefault(); stopListening(false); }
+  });
+  $("conv-toggle").addEventListener("click", () => {
+    convMode = !convMode;
+    $("conv-toggle").setAttribute("aria-pressed", String(convMode));
+    if (convMode) maybeAutoListen();
+    else stopListening(false);
+  });
+}
+
+/* live dictation feeds the dialogue field — what jarvis is hearing, as you say it */
+input.addEventListener("input", () => { if (listening) capHeard(input.value); });
+
+/* single-letter console keys, reference-style — dead while typing in a field */
+window.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) return;
+  const k = e.key.toLowerCase();
+  if (k === "/") { e.preventDefault(); input.focus(); }
+  else if (k === "v") { e.preventDefault(); toggleDictation(); }
+  else if (k === "b") { e.preventDefault(); briefMe(); }
+  else if (k === "m") { e.preventDefault(); bayOpen === "board" ? closeBay() : openBay("board"); }
+  else if (k === "l") { e.preventDefault(); bayOpen === "log" ? closeBay() : openBay("log"); }
+});
+</script>
+</body>
+</html>
