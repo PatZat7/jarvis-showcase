@@ -25,12 +25,13 @@
     --line: rgba(231, 236, 240, 0.08);
     --line-2: rgba(231, 236, 240, 0.18);
     /* adjustable accent — the CORE hue. JS stamps --accent-h/--accent-rgb from the
-       persisted choice; defaults are the original claudeos lime. */
-    --accent-h: 84;
+       persisted choice; the default is jarvis red (the red/blue/yellow trio:
+       accent red · info/open blue · waiting yellow). */
+    --accent-h: 358;
     --accent-s: 71%;
     --accent-l: 55%;
     --accent: hsl(var(--accent-h) var(--accent-s) var(--accent-l));
-    --accent-rgb: 163, 230, 53;
+    --accent-rgb: 222, 59, 64;
     --accent-dk: hsl(var(--accent-h) 68% 37%);
     --lime: var(--accent);
     --lime-dk: var(--accent-dk);
@@ -44,7 +45,7 @@
     --on-bolt: #0c0d0f;
     /* data marks only, never text */
     --s-input: #3987e5;
-    --s-output: #3fd68f;
+    --s-output: #ffd60a;
     --s-cwrite: #d55181;
     --s-cread: #c98500;
     --ink-2: var(--muted);
@@ -1714,8 +1715,8 @@ window.addEventListener("keydown", (e) => {
    color never changes meaning. The rim keeps the stock +113° hue offset that
    produced the original lime→ice pairing. */
 const CORE_PRESETS = [
-  { h: 84, name: "lime" }, { h: 197, name: "jarvis ice" }, { h: 268, name: "violet" },
-  { h: 340, name: "rose" }, { h: 174, name: "teal" }, { h: 45, name: "amber" },
+  { h: 358, name: "jarvis red" }, { h: 217, name: "blue" }, { h: 45, name: "gold" },
+  { h: 197, name: "ice" }, { h: 268, name: "violet" }, { h: 340, name: "rose" },
 ];
 function hslToRgb(h, s, l) {
   h = ((h % 360) + 360) % 360;
@@ -1723,8 +1724,8 @@ function hslToRgb(h, s, l) {
   const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
   return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
 }
-let coreHue = 84;
-let ORB_CORE = [163, 230, 53], ORB_RIM = [79, 195, 247];   // canvas colors; retinted by applyAccent
+let coreHue = 358;
+let ORB_CORE = [222, 59, 64], ORB_RIM = [241, 194, 84];   // red core → gold rim; retinted by applyAccent
 let orbRepaint = null;   // set by the orb renderer once it exists
 try { const h = parseInt(localStorage.getItem("claudeos.hue"), 10); if (!Number.isNaN(h)) coreHue = ((h % 360) + 360) % 360; } catch {}
 function applyAccent(h) {
@@ -1733,7 +1734,7 @@ function applyAccent(h) {
   root.setProperty("--accent-h", String(coreHue));
   root.setProperty("--accent-rgb", hslToRgb(coreHue, 0.71, 0.55).join(", "));
   ORB_CORE = hslToRgb(coreHue, 0.71, 0.55);
-  ORB_RIM = hslToRgb(coreHue + 113, 0.87, 0.64);
+  ORB_RIM = hslToRgb(coreHue + 48, 0.85, 0.64);   // warm drift: red core → gold rim
   /* the orb renderer is defined further down the script — it registers this
      hook so a reduced-motion (static) orb repaints in the new color. A direct
      orbStill reference here would be a temporal-dead-zone crash on init. */
