@@ -86,10 +86,13 @@
   }
   button { font: inherit; color: inherit; }
   ::selection { background: rgba(var(--accent-rgb), 0.28); }
-  :focus-visible { outline: 1px solid var(--accent); outline-offset: 3px; border-radius: var(--radius-xs); }
+  /* !important so the many `all: unset` control resets can never eat the focus ring (fleet review) */
+  :focus-visible { outline: 1px solid var(--accent) !important; outline-offset: 3px; border-radius: var(--radius-xs); }
   @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
   @keyframes blinkDot { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
   @keyframes rise { from { transform: translateY(110%); } to { transform: translateY(0); } }
+  /* reduced motion: entrance/blink animations collapse to a single frame (kimi K3 review) */
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; } }
 
   .app { position: fixed; inset: 0; }
   #content { display: contents; }
@@ -161,7 +164,7 @@
   .dex-empty { font-family: var(--mono); font-size: 9.5px; color: var(--ghost); line-height: 1.9; padding: 6px 0 6px 14px; }
   .oindex .keys {
     margin-top: 14px; flex: none; font-family: var(--mono); font-size: 8.5px;
-    letter-spacing: 0.16em; color: var(--shadow-ink); line-height: 1.9;
+    letter-spacing: 0.16em; color: var(--dim); line-height: 1.9;   /* was shadow-ink: 1.97:1, unreadable (fleet review) */
   }
   /* waiting on you — items that breach the perimeter */
   .rail { margin-top: 18px; flex: none; }
@@ -182,7 +185,11 @@
   .dialogue {
     position: absolute; left: 50%; right: 330px; top: 170px; bottom: 210px; z-index: 5;
     overflow-y: auto; overflow-x: hidden; scrollbar-width: none; padding-right: 8px;
+    /* text-only layer — must not eat clicks meant for orbiting nodes underneath (sol review #3);
+       children re-enable so the dialogue text stays selectable/scrollable (fleet review) */
+    pointer-events: none;
   }
+  .dialogue > * { pointer-events: auto; }
   .dialogue::-webkit-scrollbar { display: none; }
   .cap-heard { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 30px; max-width: 520px; animation: fadeUp 0.4s both; }
   .cap-heard .cap-k, .cap-jarvis .cap-k {
@@ -202,7 +209,10 @@
   .field-empty .truth { margin-top: 24px; font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; color: var(--shadow-ink); line-height: 2.1; }
 
   /* ============ command band — address the core ============ */
-  .command { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: min(700px, 62vw); z-index: 7; }
+  /* z-9: .command is a stacking context, so the CORE popover inside it is trapped at the
+     band's own level — the band must sit above the bay drawer (z-8) or the bay covers the
+     popover whenever both are open (fleet review) */
+  .command { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); width: min(700px, 62vw); z-index: 9; }
   .command .targetline {
     display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 9px;
     font-family: var(--mono); font-size: 9px; letter-spacing: 0.18em; color: var(--dim);
@@ -229,10 +239,12 @@
   .cmdrow { display: flex; gap: 24px; margin-top: 12px; justify-content: center; flex-wrap: wrap; }
   .cmdrow button, .baytabs button {
     all: unset; cursor: pointer; font-family: var(--mono); font-size: 9px; letter-spacing: 0.22em;
-    color: var(--faint); display: inline-flex; gap: 7px; align-items: baseline; text-transform: uppercase;
+    color: var(--dim); display: inline-flex; gap: 7px; align-items: baseline; text-transform: uppercase;
   }
   .cmdrow button:hover, .baytabs button:hover { color: var(--ink-hi); }
-  .cmdrow button[aria-pressed="true"], .baytabs button[aria-selected="true"] { color: var(--accent); }
+  /* the inline-flex above would beat the UA [hidden] rule (sol review #1) */
+  .cmdrow button[hidden] { display: none; }
+  .cmdrow button[aria-pressed="true"], .baytabs button[aria-pressed="true"] { color: var(--accent); }
   .cmdrow button .k, .baytabs button .n { font-size: 7.5px; color: var(--shadow-ink); letter-spacing: 0.1em; }
   .baytabs { display: contents; }
   #mic-btn.listening { color: var(--bolt); }
@@ -581,7 +593,7 @@
       <div class="field-empty" id="field-empty">
         <div class="jp">対話はまだ始まっていない</div>
         <div class="big">The field is quiet.<br>Address the core below.</div>
-        <div class="truth">EVERY FIGURE FROM TRANSCRIPTS ON DISK · NOTHING SIMULATED<br>SPEAK, OR TYPE BELOW</div>
+        <div class="truth">LABELED SAMPLE FLEET · THE LIVE CONSOLE READS REAL TRANSCRIPTS<br>SPEAK, OR TYPE BELOW</div>
       </div>
     </main>
 
@@ -602,11 +614,11 @@
         <button type="button" id="conv-toggle" aria-pressed="false" title="Hands-free: listen again after each reply">HANDS-FREE</button>
         <button type="button" id="speak-toggle" aria-pressed="false" title="Read Jarvis replies aloud">VOICE</button>
         <span class="baytabs" id="baytabs">
-          <button type="button" data-bay="board" aria-selected="false">MISSIONS<span class="n" id="tab-n-board"></span></button>
-          <button type="button" data-bay="shepherd" aria-selected="false">SHEPHERD<span class="n" id="tab-n-shepherd"></span></button>
-          <button type="button" data-bay="telemetry" aria-selected="false">TELEMETRY</button>
-          <button type="button" data-bay="mesh" aria-selected="false">MESH</button>
-          <button type="button" data-bay="log" aria-selected="false">LOG</button>
+          <button type="button" data-bay="board" aria-pressed="false">MISSIONS<span class="n" id="tab-n-board"></span></button>
+          <button type="button" data-bay="shepherd" aria-pressed="false">SHEPHERD<span class="n" id="tab-n-shepherd"></span></button>
+          <button type="button" data-bay="telemetry" aria-pressed="false">TELEMETRY</button>
+          <button type="button" data-bay="mesh" aria-pressed="false">MESH</button>
+          <button type="button" data-bay="log" aria-pressed="false">LOG</button>
         </span>
         <button type="button" id="core-toggle" aria-pressed="false" aria-expanded="false" title="Core color">CORE<span class="k">◉</span></button>
         <button type="button" id="jarvis-reset" title="Reset the Jarvis conversation">NEW&nbsp;THREAD</button>
@@ -645,7 +657,9 @@
         <div id="mesh"></div>
       </div>
       <div class="bay-pane" data-pane="log" hidden>
-        <div class="chat" id="chat" role="log" aria-live="polite" aria-label="Jarvis conversation ledger">
+        <!-- aria-live=off: the caption plate is the announcer; a second live region
+             here would double-announce every reply when the LOG pane is open (fleet review) -->
+        <div class="chat" id="chat" role="log" aria-live="off" aria-label="Jarvis conversation ledger">
           <div class="chat-empty" id="chat-empty">
             Everything Jarvis hears and says lands here, newest last.
             <span class="ex">"which sessions are blocked on me?"</span>
@@ -704,10 +718,15 @@
       health: { advisories: [], contextPct: 0.12, contextTokens: 24000, windowValid: true },
     }),
   ];
-  const hourly = {};
-  for (let i = 11; i >= 0; i--) {
-    hourly[new Date(now - i * 3600e3).toISOString().slice(0, 13)] = [8200, 12400, 30100, 22000, 9400, 4400, 15800, 41200, 60900, 38800, 24100, 11800][11 - i];
-  }
+  /* hourly keys are rebuilt on every fleet fetch — baked-once keys go stale the
+     moment the page straddles a UTC hour boundary and the sparkline reads 0 */
+  const HOURLY_VALS = [8200, 12400, 30100, 22000, 9400, 4400, 15800, 41200, 60900, 38800, 24100, 11800];
+  const freshHourly = () => {
+    const h = {}, t = Date.now();
+    for (let i = 11; i >= 0; i--) h[new Date(t - i * 3600e3).toISOString().slice(0, 13)] = HOURLY_VALS[11 - i];
+    return h;
+  };
+  const hourly = freshHourly();
   const SNAP = {
     bootId: "showcase", generatedAt: iso(12e3), scanning: false,
     dataDirs: ["SAMPLE FLEET — showcase build, no real transcripts behind this page"],
@@ -739,7 +758,7 @@
   window.fetch = (url, opts) => {
     const u = String(url);
     if (!u.startsWith("/api/")) return realFetch(url, opts);
-    if (u.startsWith("/api/fleet")) return Promise.resolve(json(SNAP));
+    if (u.startsWith("/api/fleet")) return Promise.resolve(json({ ...SNAP, hourly: freshHourly() }));
     if (u.startsWith("/api/ping")) return Promise.resolve(json({ bootId: "showcase" }));
     if (u.startsWith("/api/shepherd")) return Promise.resolve(json(SHEP));
     if (u.startsWith("/api/tts/status")) return Promise.resolve(json({ available: false }));
@@ -979,6 +998,10 @@ function renderOrbit(d) {
     state: sessState(s),
     ago: ago(s.lastAt),
   }));
+  /* drop twinkle phases for sessions that left the top-3 — the Map would
+     otherwise grow forever as the fleet churns (fleet review) */
+  const keep = new Set(fieldTop.map((n) => n.sessionId));
+  for (const id of nodePhases.keys()) if (!keep.has(id)) nodePhases.delete(id);
   if (orbRepaint) orbRepaint();
 }
 
@@ -1359,7 +1382,7 @@ function renderAll() {
   renderShepherd(); /* keep suggested-nudge button state in step with the live board */
   $("tab-n-board").textContent = " " + activeSessions(snap).length;
   syncBayCount();
-  $("groundline").textContent = `reading ${(snap.dataDirs || []).join(" · ") || "(no data dir)"} · every figure comes from transcripts on disk · nothing synthesized`;
+  $("groundline").textContent = `reading ${(snap.dataDirs || []).join(" · ") || "(no data dir)"} · sample data, labeled as such — the live console reads real transcripts on disk`;
   const el = $("snap-age");
   el.hidden = false;
   el.dataset.gen = snap.generatedAt || "";
@@ -1573,6 +1596,9 @@ function connect() {
   });
 
   es.addEventListener("scanning", () => { markAlive(); if (!snap) showBoot("scanning"); });
+  es.addEventListener("shepherd", (e) => {
+    try { onShepherdEvent(JSON.parse(e.data)); } catch {}
+  });
 }
 
 probeFleet().catch(() => { if (!snap) showBoot("unreachable"); });
@@ -1609,9 +1635,8 @@ function greetOnce() {
   capJarvisSet(g);
   speak(g, { expressive: true });   // the greeting is a set-piece — worth v3's warmth
 }
-es.addEventListener("shepherd", (e) => {
-  try { onShepherdEvent(JSON.parse(e.data)); } catch {}
-});
+/* attached inside connect() — a reconnect replaces `es`, and a listener bound
+   only to the first instance would silently drop shepherd events (sol review #8) */
 
 /* relative-time ticker */
 setInterval(() => {
@@ -1668,7 +1693,9 @@ function capJarvisSet(text) {
 function capJarvisAppend(text) {
   const el = $("cap-jarvis");
   if (el.hidden || !el.innerHTML) return capJarvisSet(text);
-  el.innerHTML += " " + esc(text);
+  // append a text NODE — innerHTML += would rebuild the whole reply and make
+  // screen readers re-announce it from the start on every chunk (fleet review)
+  el.appendChild(document.createTextNode(" " + text));
   capWake();
 }
 function capLine(text, err) {
@@ -1691,7 +1718,7 @@ function openBay(name) {
   bayOpen = name;
   $("bay").hidden = false;
   document.querySelectorAll("#bay .bay-pane").forEach((p) => { p.hidden = p.dataset.pane !== name; });
-  document.querySelectorAll("#baytabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.bay === name)));
+  document.querySelectorAll("#baytabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.bay === name)));
   $("bay-title").textContent = BAY_TITLES[name] || name;
   syncBayCount();
   if (name === "log") $("chat").scrollTop = $("chat").scrollHeight;
@@ -1699,7 +1726,7 @@ function openBay(name) {
 function closeBay() {
   bayOpen = null;
   $("bay").hidden = true;
-  document.querySelectorAll("#baytabs button").forEach((b) => b.setAttribute("aria-selected", "false"));
+  document.querySelectorAll("#baytabs button").forEach((b) => b.setAttribute("aria-pressed", "false"));
 }
 $("baytabs").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-bay]");
@@ -1708,7 +1735,15 @@ $("baytabs").addEventListener("click", (e) => {
 });
 $("bay-close").addEventListener("click", closeBay);
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && bayOpen && !listening) closeBay();
+  if (e.key !== "Escape" || listening) return;   // Esc while dictating stops the mic first (its own handler)
+  const pop = $("core-pop");
+  if (!pop.hidden) {
+    pop.hidden = true;
+    $("core-toggle").setAttribute("aria-pressed", "false");
+    $("core-toggle").setAttribute("aria-expanded", "false");
+    return;
+  }
+  if (bayOpen) closeBay();
 });
 
 /* ---------- CORE color — one adjustable hue drives the orb and the UI accent ----------
@@ -1785,7 +1820,7 @@ const orbCv = $("avatar-orb");
 const orbCtx = orbCv.getContext("2d");
 const orbStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const orbSmooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-let orbT = 0, orbPhase = [], listenT = 0, fieldPulses = [], hoverNode = null;
+let orbT = 0, orbDt = 1 / 60, orbLastMs = 0, orbPhase = [], listenT = 0, fieldPulses = [], hoverNode = null;
 const FIELD_MOUSE = { x: -9e3, y: -9e3 };
 /* fixed orbit geometry per slot (top-1/2/3), matching the reference design */
 const ORBIT_SLOTS = [
@@ -1844,9 +1879,11 @@ function orbDraw(t) {
   orbCtx.clearRect(0, 0, W, H);
   const s = orb.state;
   const cx = W * 0.34, cy = H * 0.52, S = Math.min(W, H);
-  listenT += ((s === "listening" ? 1 : 0) - listenT) * 0.08;
+  // dt-scaled motion so 144Hz displays don't run 2.4x fast (sol review #7)
+  listenT += ((s === "listening" ? 1 : 0) - listenT) * Math.min(1, orbDt * 5);
   const tt = t * (s === "thinking" ? 2.2 : s === "listening" ? 0.7 : 1);
-  orb.pop *= 0.88;
+  const popFresh = orb.pop >= 1;            // read BEFORE decay or ripples never spawn (sol review #6)
+  orb.pop *= Math.pow(0.88, orbDt * 60);
   const talk = s === "talking" ? orb.pop * 0.12 + 0.03 * Math.abs(Math.sin(t * 7)) : 0;
   const breathe = s === "thinking" ? 0.05 * Math.sin(t * 3.9) : 0.04 * Math.sin(tt * 0.6);
 
@@ -1861,22 +1898,33 @@ function orbDraw(t) {
     orbCtx.restore();
     // advance: working orbits fastest; waiting crawls (it is stuck on you); idle drifts
     const mul = n.state === "working" ? 1.6 : n.state === "waiting" ? 0.2 : n.state === "open" ? 1 : 0.5;
-    fieldNodeAnim.set(i, (fieldNodeAnim.get(i) ?? slot.ph) + slot.speed * mul * 0.016 * Math.PI);
+    fieldNodeAnim.set(i, (fieldNodeAnim.get(i) ?? slot.ph) + slot.speed * mul * orbDt * Math.PI);
   });
 
   // speech pulses ripple out from the core while jarvis talks
-  if (s === "talking" && orb.pop > 0.9) fieldPulses.push({ r: S * 0.13, a: 0.26 });
+  if (s === "talking" && popFresh) fieldPulses.push({ r: S * 0.13, a: 0.26 });
   fieldPulses = fieldPulses.filter((p) => p.a > 0.012 && p.r < S * 0.6);
   fieldPulses.forEach((p) => {
-    p.r += 1.1; p.a *= 0.985;
+    p.r += 66 * orbDt; p.a *= Math.pow(0.985, orbDt * 60);
     orbCtx.beginPath(); orbCtx.arc(cx, cy, p.r, 0, 6.2832);
     orbCtx.strokeStyle = `rgba(231,236,240,${p.a.toFixed(3)})`; orbCtx.lineWidth = 1; orbCtx.stroke();
   });
 
-  // the core shimmer cloud (contracts + calms while listening)
-  const base = S * (0.115 - 0.015 * listenT) * (1 + breathe + talk);
+  // the core: soft radial glow → shimmer cloud → crisp ring + center dot,
+  // matching the reference's minimal CORE while keeping the cloud avatar
+  const base = S * (0.085 - 0.012 * listenT) * (1 + breathe + talk);
+  const CRr = base * 1.55;
+  const glow = orbCtx.createRadialGradient(cx, cy, 0, cx, cy, CRr * 3.2);
+  glow.addColorStop(0, "rgba(231,236,240,0.13)");
+  glow.addColorStop(1, "rgba(231,236,240,0)");
+  orbCtx.fillStyle = glow;
+  orbCtx.beginPath(); orbCtx.arc(cx, cy, CRr * 3.2, 0, 6.2832); orbCtx.fill();
   const wob = { x: cx + Math.sin(tt * 0.25) * S * 0.008, y: cy + Math.cos(tt * 0.2) * S * 0.008 };
-  drawShimmer(wob.x, wob.y, base, tt, ORB_CORE, ORB_RIM, orbPhase, 48, Math.max(3, S * 0.006), 2, 1);
+  drawShimmer(wob.x, wob.y, base, tt, ORB_CORE, ORB_RIM, orbPhase, 48, Math.max(3, S * 0.005), 2, 1);
+  orbCtx.strokeStyle = "rgba(231,236,240,0.5)"; orbCtx.lineWidth = 1;
+  orbCtx.beginPath(); orbCtx.arc(cx, cy, CRr, 0, 6.2832); orbCtx.stroke();
+  orbCtx.fillStyle = "rgba(231,236,240,0.85)";
+  orbCtx.beginPath(); orbCtx.arc(cx, cy, 2.5, 0, 6.2832); orbCtx.fill();
   // waveform ring — modulated by the speech pulse, tightens when listening
   orbCtx.beginPath();
   const N = 72, CR = base * 1.5;
@@ -1923,25 +1971,43 @@ function orbDraw(t) {
   });
 }
 /* hover + click: the orbiting nodes are real controls */
+function fieldHit(x, y) {
+  let hit = null;
+  fieldTop.forEach((n, i) => { if (n._scr && Math.hypot(x - n._scr.x, y - n._scr.y) < Math.max(24, n._scr.r)) hit = i; });
+  return hit;
+}
 orbCv.addEventListener("pointermove", (e) => {
   FIELD_MOUSE.x = e.clientX; FIELD_MOUSE.y = e.clientY;
-  let hov = null;
-  fieldTop.forEach((n, i) => { if (n._scr && Math.hypot(e.clientX - n._scr.x, e.clientY - n._scr.y) < Math.max(24, n._scr.r)) hov = i; });
-  hoverNode = hov;
+  const hov = fieldHit(e.clientX, e.clientY);
+  if (hov !== hoverNode) {
+    hoverNode = hov;
+    if (orbStill) orbDraw(0);   // static mode: hover highlight still repaints (sol review #5)
+  }
   orbCv.style.cursor = hov != null ? "pointer" : "default";
 });
-orbCv.addEventListener("click", () => {
-  if (hoverNode == null || !fieldTop[hoverNode]) return;
-  const id = fieldTop[hoverNode].sessionId;
+orbCv.addEventListener("pointerleave", () => {
+  hoverNode = null;
+  orbCv.style.cursor = "default";
+  if (orbStill) orbDraw(0);
+});
+orbCv.addEventListener("click", (e) => {
+  // re-hit-test at the click point — nodes keep orbiting after the last pointermove (sol review #4)
+  const hit = fieldHit(e.clientX, e.clientY);
+  if (hit == null || !fieldTop[hit]) return;
+  const id = fieldTop[hit].sessionId;
   openBay("board");
   const row = document.getElementById("s-" + id);
   if (row) { row.scrollIntoView({ behavior: "smooth", block: "center" }); row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1600); }
 });
 orbSize();
-addEventListener("resize", orbSize);
+addEventListener("resize", () => { orbSize(); if (orbRepaint) orbRepaint(); });   // resize clears the canvas — repaint a static orb (sol review #5)
 orbRepaint = () => { if (orbStill) orbDraw(0); };   // static (reduced-motion) repaint hook
 if (orbStill) orbDraw(0);
-else requestAnimationFrame(function orbFrame(ms) { orbT = ms / 1000; orbDraw(orbT); requestAnimationFrame(orbFrame); });
+else requestAnimationFrame(function orbFrame(ms) {
+  orbDt = Math.min(0.05, orbLastMs ? (ms - orbLastMs) / 1000 : 1 / 60);
+  orbLastMs = ms;
+  orbT = ms / 1000; orbDraw(orbT); requestAnimationFrame(orbFrame);
+});
 /* local clock on the left rail — real time, updated once a second */
 setInterval(() => { const el = $("vclock"); if (el) el.textContent = new Date().toTimeString().slice(0, 8) + " · LOCAL"; }, 1000);
 function refreshAvatar() {
@@ -1980,7 +2046,8 @@ function pickVoice() {
   let saved = null;
   try { saved = localStorage.getItem("claudeos.voice"); } catch {}
   chosenVoice = gb.find((v) => v.name === saved) || gb[0];
-  sel.hidden = false;
+  // premium provider active → keep the browser picker hidden (sol review #2)
+  sel.hidden = ttsAvailable;
   sel.innerHTML = gb.map((v) =>
     `<option value="${esc(v.name)}"${v.name === chosenVoice.name ? " selected" : ""}>${esc(v.name.replace(/^(Microsoft|Google)\s*/, "").replace(/\s*[-(].*$/, ""))} (${esc(v.lang)})</option>`).join("");
 }
@@ -2630,7 +2697,7 @@ input.addEventListener("input", () => { if (listening) capHeard(input.value); })
 
 /* single-letter console keys, reference-style — dead while typing in a field */
 window.addEventListener("keydown", (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) return;
   const k = e.key.toLowerCase();
   if (k === "/") { e.preventDefault(); input.focus(); }
