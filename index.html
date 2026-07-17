@@ -469,6 +469,9 @@
 
   /* ============ boot — establishing orbits ============ */
   .boot { position: fixed; inset: 0; z-index: 50; background: #0c0d0f; display: flex; align-items: center; justify-content: center; text-align: left; border: none; }
+  /* display:flex above beats the UA [hidden] rule — without this the boot overlay
+     covers the whole console forever (the same trap as the restart banner) */
+  .boot[hidden] { display: none; }
   .boot .inner2 { position: relative; }
   .boot .spinner { display: none; }
   .boot .bootmark { overflow: hidden; padding: 4px 0; }
