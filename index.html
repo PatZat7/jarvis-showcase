@@ -189,6 +189,27 @@
   .rail-item .rname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
   .rail-item .when { color: rgba(255, 214, 10, 0.65); flex: none; }
 
+  /* delegate proposals — jarvis proposed it; only the operator's click starts it */
+  #delegations[hidden] { display: none; }
+  .prop-item {
+    border-left: 1px solid var(--accent); padding: 7px 8px 7px 12px; margin-bottom: 4px;
+    font-family: var(--mono); pointer-events: auto;
+  }
+  .prop-item.running { border-left-style: dashed; }
+  .prop-item .p-title { font-size: 10.5px; color: var(--ink); letter-spacing: 0.04em; }
+  .prop-item .p-meta { font-size: 8.5px; color: var(--faint); letter-spacing: 0.12em; margin-top: 3px; text-transform: uppercase; }
+  .prop-item .p-meta .m-action { color: var(--bolt); }
+  .prop-item .p-row { display: flex; gap: 12px; margin-top: 5px; }
+  .prop-item .p-row button {
+    all: unset; cursor: pointer; font-family: var(--mono); font-size: 8.5px;
+    letter-spacing: 0.22em; text-transform: uppercase;
+  }
+  .prop-item .p-approve { color: var(--accent); }
+  .prop-item .p-approve:hover { color: var(--ink-hi); }
+  .prop-item .p-dismiss { color: var(--faint); }
+  .prop-item .p-dismiss:hover { color: var(--fire); }
+  .prop-item .p-invalid { font-size: 8.5px; color: var(--fire); margin-top: 3px; }
+
   /* ============ dialogue field — a whisper beneath the avatar ============
      The avatar owns the stage; the conversational output sits centered under
      it, deliberately tiny. Chat mode (body.chat-mode) grows it to readable. */
@@ -611,6 +632,7 @@
       <div class="oi-head"><span>ORBITAL&nbsp;INDEX</span><span class="jp">軌道</span></div>
       <div id="fleetdex"><div class="dex-empty">…</div></div>
       <div class="rail" id="rail"><h2>Waiting on you</h2><span class="empty-note">…</span></div>
+      <div class="rail" id="delegations" hidden></div>
       <div class="keys">V — speak&nbsp;&nbsp;B — brief<br>M — missions&nbsp;&nbsp;L — log<br>/ — compose&nbsp;&nbsp;ESC — close</div>
     </nav>
 
@@ -796,6 +818,7 @@
     if (u.startsWith("/api/brief/audio")) return Promise.resolve(new Response("", { status: 202 }));
     if (u.startsWith("/api/brief")) return Promise.resolve(json({ text: BRIEF }));
     if (u.startsWith("/api/jarvis/reset")) return Promise.resolve(json({ ok: true }));
+    if (u.startsWith("/api/proposals")) return Promise.resolve(json({ pending: [], running: [], recent: [] }));
     if (u.startsWith("/api/jarvis")) {
       const body = JSON.stringify({ type: "text", text: JARVIS_REPLY }) + "\n" + JSON.stringify({ type: "done" }) + "\n";
       return Promise.resolve(new Response(body, { status: 200, headers: { "content-type": "application/x-ndjson" } }));
@@ -1373,6 +1396,50 @@ fetch("/api/shepherd", { cache: "no-store" })
   .then((j) => { if (j && Array.isArray(j.log)) { shepherdLog = j.log.slice(); renderShepherd(); } })
   .catch(() => {});
 
+/* ---------- delegations: jarvis proposes, the OPERATOR's click starts it ---------- */
+function renderDelegations(p) {
+  const el = $("delegations");
+  if (!el) return;
+  const pending = p?.pending || [], running = p?.running || [];
+  if (!pending.length && !running.length) { el.hidden = true; el.innerHTML = ""; return; }
+  el.hidden = false;
+  el.innerHTML = `<h2>DELEGATIONS<span class="jp">委任</span></h2>` +
+    running.map((r) => `<div class="prop-item running" title="${esc(r.cwd)}">
+      <div class="p-title">${esc(r.title)}</div>
+      <div class="p-meta">running · ${esc(r.mode)} · started ${esc(ago(new Date(r.startedAt).toISOString()))}</div>
+    </div>`).join("") +
+    pending.map((pr) => `<div class="prop-item" title="${esc(pr.why || "")}${pr.cwd ? "\n" + esc(pr.cwd) : ""}">
+      <div class="p-title">${esc(pr.title)}</div>
+      <div class="p-meta">proposed by jarvis · <span class="${pr.mode === "action" ? "m-action" : ""}">${esc(pr.mode)}</span> · ${esc((pr.cwd || "").split(/[\\/]/).pop() || "")}</div>
+      ${pr.invalid ? `<div class="p-invalid">invalid: ${esc(pr.invalid)}</div>` : ""}
+      <div class="p-row">
+        ${pr.invalid ? "" : `<button class="p-approve" data-action="prop-approve" data-prop="${esc(pr.id)}">APPROVE ▸</button>`}
+        <button class="p-dismiss" data-action="prop-dismiss" data-prop="${esc(pr.id)}">DISMISS</button>
+      </div>
+    </div>`).join("");
+}
+async function refreshDelegations() {
+  try { renderDelegations(await (await fetch("/api/proposals", { cache: "no-store" })).json()); } catch {}
+}
+$("delegations").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-action]");
+  if (!b) return;
+  const id = b.dataset.prop;
+  b.disabled = true;
+  try {
+    if (b.dataset.action === "prop-approve") {
+      const r = await post("/api/proposals/approve", { id });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { toast("approve failed: " + (j.error || r.status), { err: true }); }
+      else toast(`delegate started — ${j.started?.title || id} will appear on the board`);
+    } else {
+      const r = await post("/api/proposals/dismiss", { id });
+      if (!r.ok) toast("dismiss failed: HTTP " + r.status, { err: true });
+    }
+  } catch (err) { toast("delegation action failed: " + err.message, { err: true }); }
+  refreshDelegations();
+});
+
 /* ---------- orbital index: every active session as a bordered row ---------- */
 const STATE_DOT = { working: "var(--accent)", open: "var(--ice)", waiting: "var(--bolt)", idle: "var(--dim)" };
 function renderIndex(d) {
@@ -1413,6 +1480,7 @@ function renderAll() {
   renderTelemetry(snap);
   renderMesh(snap);
   renderShepherd(); /* keep suggested-nudge button state in step with the live board */
+  renderDelegations(snap.proposals);
   $("tab-n-board").textContent = " " + activeSessions(snap).length;
   syncBayCount();
   $("groundline").textContent = `reading ${(snap.dataDirs || []).join(" · ") || "(no data dir)"} · sample data, labeled as such — the live console reads real transcripts on disk`;
@@ -2537,6 +2605,7 @@ async function sendJarvis(message) {
     setJState("ready");
     avatarBase = "idle";
     refreshAvatar();
+    refreshDelegations();   // a proposal may have been written mid-turn
     maybeAutoListen();
   }
 }
