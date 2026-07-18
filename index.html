@@ -1682,8 +1682,11 @@ setInterval(() => {
 const chat = $("chat");
 const input = $("jarvis-input");
 let jarvisBusy = false;
-let speakOn = false;
-try { speakOn = localStorage.getItem("claudeos.speak") === "1"; } catch {}
+/* voice-first console: Jarvis SPEAKS by default — the VOICE toggle persists an
+   opt-out. (Default-off left every fresh browser/origin silent while the
+   ElevenLabs pipeline sat healthy behind it.) */
+let speakOn = true;
+try { const sv = localStorage.getItem("claudeos.speak"); if (sv != null) speakOn = sv === "1"; } catch {}
 
 function chatLine(cls, text) {
   $("chat-empty")?.remove();
