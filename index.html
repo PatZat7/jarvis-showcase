@@ -107,6 +107,11 @@
     margin: 8px 0 0; font-weight: 200; font-size: clamp(40px, 5vw, 76px);
     letter-spacing: 0.26em; line-height: 1; color: var(--ink-hi); font-family: var(--sans);
   }
+  /* she's LDY JARVIS — the LDY sits small against the big wordmark */
+  .topbar h1 .ldy {
+    font-size: 0.30em; font-weight: 400; letter-spacing: 0.34em; color: var(--accent);
+    vertical-align: 0.42em; margin-right: 0.9em;
+  }
   .topbar .subline { margin-top: 10px; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
   .topbar .jp { font-family: var(--jp); font-weight: 300; font-size: 12px; letter-spacing: 0.42em; color: var(--dim); }
   .topbar .tagline { font-family: var(--mono); font-size: 9px; letter-spacing: 0.2em; color: var(--ghost); text-transform: uppercase; }
@@ -597,7 +602,7 @@
         <span class="b" style="background:var(--bolt);box-shadow:0 0 14px rgba(255,214,10,.6);animation-delay:.6s"></span>
       </div>
       <div class="spinner" aria-hidden="true"></div>
-      <div class="bootmark"><div>JARVIS</div></div>
+      <div class="bootmark"><div><span style="font-size:0.30em;font-weight:400;letter-spacing:0.34em;color:var(--accent);vertical-align:0.42em;margin-right:0.9em">LDY</span>JARVIS</div></div>
       <h2 id="boot-title">初期化中 — establishing orbits</h2>
       <p id="boot-copy">Reaching the local claudeos server…</p>
       <p class="elapsed" id="boot-elapsed"></p>
@@ -609,7 +614,7 @@
 
     <header class="topbar">
       <div class="kicker">FLEET&nbsp;INTELLIGENCE&nbsp;CONSOLE</div>
-      <h1>JARVIS</h1>
+      <h1><span class="ldy">LDY</span>JARVIS</h1>
       <div class="subline">
         <span class="jp">対話型知能</span>
         <span class="tagline">claudeos · unified fleet field</span>
@@ -1794,7 +1799,7 @@ function capJarvisSet(text) {
   const el = $("cap-jarvis");
   if (!text) { el.hidden = true; el.innerHTML = ""; return; }
   el.hidden = false; capField();
-  el.innerHTML = `<span class="cap-k">JARVIS<span class="jp">応答</span></span>${esc(text)}`;
+  el.innerHTML = `<span class="cap-k">LDY JARVIS<span class="jp">応答</span></span>${esc(text)}`;
   capWake();
 }
 function capJarvisAppend(text) {
@@ -2323,6 +2328,7 @@ function speakViaSynthesis(text, settle) {
   const u = new SpeechSynthesisUtterance(text);
   u.voice = chosenVoice;
   u.lang = chosenVoice.lang || "en-GB";
+  u.rate = 1.15;   // LDY talks briskly — matches the premium voice's speed setting
   u.onstart = () => { speakingCount++; refreshAvatar(); };
   u.onboundary = mouthPop;
   u.onend = settle;
