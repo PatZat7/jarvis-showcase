@@ -354,6 +354,20 @@
   .voice-chip.v-error { color: var(--fire); cursor: pointer; }
   .voice-chip.v-error .cdot { background: var(--fire); box-shadow: 0 0 6px rgba(224, 71, 43, 0.5); }
   .voice-chip[hidden] { display: none; }
+  /* deploy-freshness chip (ticket 86bb3njak) — the served checkout silently
+     drifted hundreds of commits behind origin/main more than once (2026-07-26,
+     2026-07-29) with nothing on the board saying so. GET /api/ping now carries
+     a real-git comparison (deployFreshness); this chip surfaces it ONLY when
+     there is drift to report, or the probe has never once succeeded this boot.
+     Tokens only, ported from :root — no green (the system has none) and
+     deliberately no glow effects (quieter than the alarm chips above). */
+  .deploy-chip { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; cursor: default; color: var(--ghost); }
+  .deploy-chip .cdot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--ghost); }
+  .deploy-chip.d-drift { color: var(--fire); }
+  .deploy-chip.d-drift .cdot { background: var(--fire); }
+  .deploy-chip.d-unverified { color: var(--ghost); }
+  .deploy-chip.d-unverified .cdot { background: var(--ghost); }
+  .deploy-chip[hidden] { display: none; }
   .sprint-chip.sp-paused-stale { color: var(--model-stale); }
   .sprint-chip.sp-paused-stale .cdot { background: var(--model-stale); }
   /* ticket 86bb37fbd item 3: honest failure state — a coordinator spawn that
@@ -805,6 +819,53 @@
   .cleanup-row .cleanup-count { color: var(--faint); }
   .cleanup-undo { padding: 8px var(--space-4); border-top: 1px solid var(--line); }
 
+  /* dismiss-by-topic preview (ticket 86bb09xw7) — an INTENT written by MODEL
+     SHEPHERD, previewed here, applied only by the operator's explicit click.
+     --bolt is the console's awaiting-operator-input amber; nothing here is a
+     status color and nothing glows. */
+  .dismiss-intent[hidden] { display: none; }
+  .dismiss-intent {
+    border: 1px solid var(--line-2); border-radius: var(--radius-sm);
+    margin-bottom: var(--space-4); background: var(--panel-2);
+  }
+  .di-head {
+    display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap;
+    padding: 10px var(--space-4); border-bottom: 1px solid var(--line);
+  }
+  .di-kicker {
+    font-family: var(--mono); font-size: var(--fs-2xs); letter-spacing: var(--track);
+    color: var(--bolt); text-transform: uppercase; white-space: nowrap;
+  }
+  .di-terms { font-family: var(--mono); font-size: var(--fs-md); color: var(--ink); }
+  .di-terms b { color: var(--ink-hi); font-weight: 600; }
+  .di-when { font-family: var(--mono); font-size: var(--fs-2xs); color: var(--faint); margin-left: auto; white-space: nowrap; }
+  .di-note {
+    padding: 0 var(--space-4) 10px; font-size: var(--fs-sm); color: var(--muted);
+  }
+  .di-note .di-tag {
+    font-family: var(--mono); font-size: var(--fs-2xs); letter-spacing: var(--track);
+    color: var(--faint); text-transform: uppercase; margin-right: 6px;
+  }
+  .di-section {
+    padding: 8px var(--space-4) 4px; border-top: 1px solid var(--line);
+    font-family: var(--mono); font-size: var(--fs-2xs); letter-spacing: var(--track);
+    color: var(--dim); text-transform: uppercase;
+  }
+  .di-keep {
+    padding: 3px var(--space-4); font-family: var(--mono); font-size: var(--fs-sm);
+    color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .di-keep .di-field { color: var(--faint); }
+  .di-more { padding: 3px var(--space-4) 8px; font-size: var(--fs-sm); color: var(--faint); }
+  .di-actions {
+    display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;
+    padding: 10px var(--space-4); border-top: 1px solid var(--line-2);
+  }
+  .di-actions .btn.di-go { border-color: var(--accent); color: var(--accent); }
+  .di-actions .btn.di-go:hover:not(:disabled) { background: var(--accent); color: var(--on-lime); }
+  .di-actions .di-hint { font-size: var(--fs-sm); color: var(--faint); }
+  .di-err { padding: 10px var(--space-4); font-size: var(--fs-sm); color: var(--fire); font-family: var(--mono); }
+
   /* telemetry */
   .tel-body { padding: var(--space-3) 0; }
   .legend { display: flex; gap: var(--space-4); flex-wrap: wrap; font-size: var(--fs-md); color: var(--dim); margin-bottom: var(--space-3); font-family: var(--mono); }
@@ -1179,6 +1240,7 @@
         <span class="sprint-chip sp-off" id="sprint-chip" title="no sprint armed"><span class="cdot"></span><span id="sprint-chip-text">sprint off</span></span>
         <span class="coord-chip" id="coord-chip" hidden title="live sprint coordination: lane ownership, path conflicts, unacknowledged contract changes"><span class="cdot"></span><span id="coord-chip-text"></span></span>
         <a class="voice-chip" id="voice-chip" hidden><span class="cdot"></span><span id="voice-chip-text"></span></a>
+        <span class="deploy-chip" id="deploy-chip" hidden><span class="cdot"></span><span id="deploy-chip-text"></span></span>
         <span class="snap-age" id="snap-age" hidden></span>
       </div>
       <div class="narrator-strip" id="narrator-strip" hidden aria-live="polite">
@@ -1292,6 +1354,10 @@
       </div>
       <div class="bay-pane" data-pane="cleanup" hidden>
         <span class="count" id="cleanup-count" hidden></span>
+        <!-- ticket 86bb09xw7: the dismiss-by-topic preview. Hidden and EMPTY
+             whenever no intent file exists — no placeholder, no empty-state
+             copy pretending a decision is pending. -->
+        <div class="dismiss-intent" id="dismiss-intent" hidden></div>
         <div id="cleanup"><div class="board-empty">no sessions to clean up</div></div>
       </div>
       <div class="bay-pane" data-pane="shepherd" hidden>
@@ -2504,7 +2570,42 @@ function nodeSemantics(s, coordItem) {
 }
 /* the top-3 sessions ORBIT the core on the canvas — this only refreshes the
    data the field renderer reads; the drawing happens in the rAF loop below */
-let fieldTop = [], fieldExtra = [], fieldPairs = [];
+let fieldTop = [], fieldExtra = [], fieldPairs = [], fieldSeatLinks = [];
+/* PURE: given this snapshot's sessions, GET /api/sprint's `seats` (see
+   scripts/sprint-ledger.mjs's liveSeatBookings for exactly what "live" means
+   — a numeric pid, not released, OS-confirmed running right now), and the set
+   of sessionIds already drawn on the field, resolve which (coordinator,
+   worker) session-id pairs should get a connector line, and which of those
+   sessionIds still need pulling onto the field. Ticket 86bb2qefh's honesty
+   rule lives entirely here: no seats, or no live session matching the
+   coordinator's pid, yields NO links — never a guess from titles/branches/
+   names. A worker only ever links once a live COORDINATOR is also resolved
+   (a lone worker with no visible coordinator would be a dangling half-line).
+   Kept dependency-free (only plain Map/Set/Array ops) so test.mjs can extract
+   and unit-test it in isolation, the same node:vm technique sprintPhase uses. */
+function deriveSeatLinks(sessions, seats, alreadyOnField) {
+  const links = [];
+  const pullIn = new Set();
+  if (!Array.isArray(seats) || !seats.length) return { links, pullIn };
+  const pidToSession = new Map();
+  for (const s of (sessions || [])) {
+    const pid = s.live && s.live.alive ? s.live.pid : null;
+    if (typeof pid === "number") pidToSession.set(pid, s);
+  }
+  const coordSeat = seats.find((x) => x.role === "coordinator" && pidToSession.has(x.pid));
+  const coordSession = coordSeat ? pidToSession.get(coordSeat.pid) : null;
+  if (!coordSession) return { links, pullIn };
+  const seatIds = new Set([coordSession.sessionId]);
+  for (const w of seats) {
+    if (w.role !== "worker" || !pidToSession.has(w.pid)) continue;
+    const wSession = pidToSession.get(w.pid);
+    if (wSession.sessionId === coordSession.sessionId) continue; // never tether a seat to itself
+    links.push([coordSession.sessionId, wSession.sessionId]);
+    seatIds.add(wSession.sessionId);
+  }
+  if (links.length) for (const id of seatIds) if (!alreadyOnField.has(id)) pullIn.add(id);
+  return { links, pullIn };
+}
 function renderOrbit(d) {
   /* tag shepherd-blocked nodes so the field labels them honestly: deterministic
      awaiting-input stays "waiting"; a live shepherd blocked-on-operator verdict
@@ -2549,6 +2650,27 @@ function renderOrbit(d) {
       coord: coord.get(id) || null, partner: pr ? pr.find((x) => x !== id) : null,
     };
   });
+  /* coordinator<->worker seat-connector lines (ticket 86bb2qefh) — HONEST DATA
+     ONLY, derivation factored into the pure deriveSeatLinks() above (test.mjs
+     extracts and unit-tests it directly, same node:vm technique as
+     sprintPhase). A matched coordinator/worker session not already on the
+     field is pulled in as a secondary node — same technique as the
+     `colliding` pull-in just above — so a line always has both endpoints. */
+  const seats = (sprintState && Array.isArray(sprintState.seats)) ? sprintState.seats : [];
+  const onField = new Set([...topIds, ...fieldExtra.map((e) => e.sessionId)]);
+  const seatDerived = deriveSeatLinks(d.sessions, seats, onField);
+  fieldSeatLinks = seatDerived.links;
+  for (const id of seatDerived.pullIn) {
+    const s = byId[id];
+    if (!s) continue;
+    fieldExtra.push({
+      sessionId: id, name: sessName(s), agent: sessAgent(s), state: nodeState(s),
+      ago: ago(s.lastAt), ports: (s.live && s.live.alive && s.live.ports) || [],
+      tasks: (s.live && s.live.alive && s.live.tasks) || 0,
+      sem: nodeSemantics(s, coord.get(id) || null),
+      coord: coord.get(id) || null, partner: null,
+    });
+  }
   /* keep twinkle phases only for sessions still drawn (primary or secondary) —
      the Map would otherwise grow forever as the fleet churns (fleet review) */
   const keep = new Set([...topIds, ...fieldExtra.map((n) => n.sessionId)]);
@@ -2848,6 +2970,109 @@ function renderCleanup() {
     </div>`;
   }
   el.innerHTML = html;
+}
+
+/* ---------- dismiss by topic (ticket 86bb09xw7) ----------
+   MODEL SHEPHERD cannot dismiss anything: its sandbox writes to state/** only
+   and .state.json lives outside it. When the operator says "dismiss anything
+   that isn't related to X" it writes an INTENT file; the server drains that
+   into the preview below. NOTHING is applied until the operator clicks
+   CONFIRM DISMISS here — and KEEP EVERYTHING consumes the intent instead. */
+let pendingDismiss = null;
+const DI_KEEP_SHOWN = 6;   // keep-list rows rendered before the "+N more" tail
+async function fetchPendingDismiss() {
+  try {
+    const r = await fetch("/api/dismiss/pending", { cache: "no-store" });
+    if (!r.ok) return;
+    pendingDismiss = await r.json();
+  } catch { return; }
+  renderPendingDismiss();
+}
+function renderPendingDismiss() {
+  const el = $("dismiss-intent");
+  if (!el) return;
+  const p = pendingDismiss;
+  if (!p || !p.pending) {
+    // none state: render NOTHING at all
+    el.hidden = true;
+    el.innerHTML = "";
+    $("tab-n-cleanup").textContent = "";
+    return;
+  }
+  const terms = (p.keepTerms || []).map((t) => `<b>${esc(t)}</b>`).join(" · ");
+  const head = `<div class="di-head">
+    <span class="di-kicker">pending dismiss</span>
+    <span class="di-terms">keep ${terms || "—"}</span>
+    <span class="di-when" title="${esc(p.requestedAt || "")}">${p.requestedAt ? "asked " + esc(ago(p.requestedAt)) : ""}</span>
+  </div>`;
+  if (p.error) {
+    el.hidden = false;
+    el.innerHTML = head + `<div class="di-err">${esc(p.error)}</div>
+      <div class="di-actions"><button class="btn" data-action="di-keep">Clear it</button>
+      <span class="di-hint">nothing was dismissed</span></div>`;
+    $("tab-n-cleanup").textContent = " !";
+    return;
+  }
+  const note = p.note
+    ? `<div class="di-note"><span class="di-tag">agent-written</span>${esc(p.note)}</div>`
+    : "";
+  if (p.scanning || !p.preview) {
+    el.hidden = false;
+    el.innerHTML = head + note + `<div class="di-err">first fleet scan still running — no preview yet</div>`;
+    $("tab-n-cleanup").textContent = " !";
+    return;
+  }
+  const pv = p.preview;
+  const groups = pv.toDismiss || [];
+  const total = groups.reduce((n, g) => n + g.count, 0);
+  const ids = groups.flatMap((g) => g.sessionIds);
+  const rows = groups.map((g) => `
+    <div class="cleanup-row">
+      <span class="chip agent agent-${esc(g.agent)}" title="${esc(g.agent)} CLI">${esc(g.agent)}</span>
+      <span class="cleanup-bucket">${esc(g.bucket)}</span>
+      <span class="cleanup-count">${g.count} session${g.count === 1 ? "" : "s"}</span>
+    </div>`).join("");
+  const keepRow = (s, tail) => `<div class="di-keep" title="${esc(s.title || s.sessionId)}">${esc(s.title || s.sessionId)} <span class="di-field">${esc(tail)}</span></div>`;
+  let keep = "";
+  const matched = pv.matched || [], unmatch = pv.unmatchable || [], prot = pv.protected || [];
+  const keptTotal = matched.length + unmatch.length + prot.length;
+  if (keptTotal) {
+    keep += `<div class="di-section">keeping ${keptTotal}</div>`;
+    keep += matched.slice(0, DI_KEEP_SHOWN).map((s) => keepRow(s, `— ${s.field} matched “${s.term}”`)).join("");
+    if (matched.length > DI_KEEP_SHOWN) keep += `<div class="di-more">+${matched.length - DI_KEEP_SHOWN} more matched by a keep term</div>`;
+    if (prot.length) keep += `<div class="di-more">${prot.length} live session${prot.length === 1 ? "" : "s"} kept — working, open or waiting sessions are never dismissed</div>`;
+    if (unmatch.length) keep += `<div class="di-more">${unmatch.length} kept as unmatchable — no title, prompt, branch, project or mission to judge against</div>`;
+  }
+  const body = total
+    ? `<div class="di-section">dismissing ${total}</div>${rows}`
+    : `<div class="di-more">nothing matched for dismissal — every session on the board relates to a keep term, is live, or is unmatchable</div>`;
+  el.hidden = false;
+  el.innerHTML = head + note + body + keep + `<div class="di-actions">
+    <button class="btn di-go" data-action="di-confirm" data-ids="${esc(JSON.stringify(ids))}" ${total ? "" : "disabled"}
+      title="Dismiss the ${total} session${total === 1 ? "" : "s"} listed above (sticky, reversible)">Confirm dismiss${total ? ` (${total})` : ""}</button>
+    <button class="btn" data-action="di-keep" title="Discard this request — dismiss nothing">Keep everything</button>
+    <span class="di-hint">nothing is dismissed until you click</span>
+  </div>`;
+  $("tab-n-cleanup").textContent = total ? " " + total : " !";
+}
+async function decidePendingDismiss(decision, ids, btn) {
+  btn.disabled = true;
+  try {
+    const r = await post("/api/dismiss/confirm", decision === "confirm" ? { decision, sessionIds: ids } : { decision });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(`dismiss ${decision} failed: HTTP ${r.status}`, { err: true }); btn.disabled = false; return; }
+    pendingDismiss = null;
+    renderPendingDismiss();
+    fetchCleanup();
+    if (decision === "keep") { toast("kept everything — request cleared"); return; }
+    const done = j.sessionIds || [];
+    ui.lastBulk = done;
+    toast(`dismissed ${j.dismissed || 0} sessions by topic`, { action: { label: "Undo", fn: async () => {
+      const u = await post("/api/dismiss/bulk", { sessionIds: done, undo: true });
+      if (!u.ok) toast("undo failed: HTTP " + u.status, { err: true });
+      else { ui.lastBulk = []; fetchCleanup(); }
+    } } });
+  } catch (e) { toast(`dismiss ${decision} failed: ` + e.message, { err: true }); btn.disabled = false; }
 }
 
 /* ---------- telemetry ---------- */
@@ -3210,6 +3435,18 @@ $("maincol").addEventListener("click", async (ev) => {
       ui.lastBulk = [];
       fetchCleanup();
     } catch (e) { toast("undo failed: " + e.message, { err: true }); btn.disabled = false; }
+  }
+  /* dismiss-by-topic decisions (86bb09xw7) — the ONLY path that applies an
+     intent. `data-ids` is exactly the previewed set; the server re-plans and
+     intersects, so a stale preview can never dismiss more than it showed. */
+  else if (action === "di-confirm") {
+    let ids = [];
+    try { ids = JSON.parse(btn.dataset.ids || "[]"); } catch { ids = []; }
+    if (!ids.length) return;
+    decidePendingDismiss("confirm", ids, btn);
+  }
+  else if (action === "di-keep") {
+    decidePendingDismiss("keep", null, btn);
   }
   else if (action === "sess-open") {
     showSessPop(id, ev.clientX, ev.clientY);
@@ -3661,7 +3898,7 @@ function openBay(name) {
   document.querySelectorAll("#baytabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.bay === name)));
   $("bay-title").textContent = BAY_TITLES[name] || name;
   syncBayCount();
-  if (name === "cleanup") fetchCleanup();
+  if (name === "cleanup") { fetchCleanup(); fetchPendingDismiss(); }
   if (name === "feedback") refreshFeedback();
   if (name === "log") $("chat").scrollTop = $("chat").scrollHeight;
 }
@@ -4089,6 +4326,25 @@ function orbDraw(t) {
     orbCtx.save();
     orbCtx.setLineDash([4, 5]);
     orbCtx.strokeStyle = "rgba(224,71,43,0.28)";
+    orbCtx.lineWidth = 1;
+    orbCtx.beginPath(); orbCtx.moveTo(pa.x, pa.y); orbCtx.lineTo(pb.x, pb.y); orbCtx.stroke();
+    orbCtx.restore();
+  });
+
+  // coordinator<->worker seat-connector lines (ticket 86bb2qefh) — ledger-
+  // derived ONLY (fieldSeatLinks, built in renderOrbit from GET /api/sprint's
+  // `seats` cross-referenced against live session pids; empty when no sprint
+  // is armed or no seat resolves to a live session). --ice (info hue), a fine
+  // dotted stroke — deliberately distinct from the collision tether's dashed
+  // --fire above so the two relationships never read as the same thing. No
+  // shadow/glow (design-audit: no glow-wedge). Drawn under the nodes, same
+  // layering as the collision tether.
+  fieldSeatLinks.forEach(([a, b]) => {
+    const pa = posById.get(a), pb = posById.get(b);
+    if (!pa || !pb) return;
+    orbCtx.save();
+    orbCtx.setLineDash([1, 4]);
+    orbCtx.strokeStyle = "rgba(79,195,247,0.3)";
     orbCtx.lineWidth = 1;
     orbCtx.beginPath(); orbCtx.moveTo(pa.x, pa.y); orbCtx.lineTo(pb.x, pb.y); orbCtx.stroke();
     orbCtx.restore();
@@ -4629,6 +4885,71 @@ function updateVoiceChip(s) {
   }
   lastVoiceChipState = state;
 }
+/* deploy-freshness chip (ticket 86bb3njak) — renders GET /api/ping's
+   deployFreshness field. Honest empty state: fresh (both counts 0, no error)
+   or a probe that already succeeded once this boot but hit a later transient
+   error (server.mjs keeps serving the last REAL comparison in that case, so
+   probeError reads null here too) both render NO chip. Only two cases show
+   anything: real drift (behind or ahead > 0), or the probe never once
+   succeeding this boot (probeError set AND both counts are still null) —
+   which renders the muted UNVERIFIED chip, never a fabricated fresh/stale
+   verdict. */
+// A measurement older than this can no longer be asserted as current: the
+// server probes every 10 min, so >25 min means at least two ticks went
+// missing (sol refute #1).
+const DEPLOY_UNCONFIRMED_AFTER_MS = 25 * 60 * 1000;
+function renderDeployChip(df) {
+  const chip = $("deploy-chip");
+  const text = $("deploy-chip-text");
+  if (!chip || !text) return;
+  if (!df) { chip.hidden = true; return; }
+  const behind = df.behindCount || 0;
+  const ahead = df.aheadCount || 0;
+  if (df.probeError && df.behindCount == null && df.aheadCount == null) {
+    chip.className = "deploy-chip d-unverified";
+    text.textContent = "deploy · unverified";
+    chip.title = "deploy-freshness probe has not yet succeeded this boot: " + df.probeError;
+    chip.hidden = false;
+    return;
+  }
+  if (behind > 0 || ahead > 0) {
+    chip.className = "deploy-chip d-drift";
+    text.textContent = behind > 0 ? `deploy · ${behind} behind` : `deploy · ${ahead} ahead`;
+    const servedShort = df.servedHead ? df.servedHead.slice(0, 10) : "?";
+    const originShort = df.originMain ? df.originMain.slice(0, 10) : "?";
+    chip.title = `served checkout ${servedShort} vs origin/main ${originShort}` +
+      (behind > 0 ? ` — ${behind} commit${behind === 1 ? "" : "s"} behind` : ` — ${ahead} commit${ahead === 1 ? "" : "s"} ahead of origin/main`) +
+      (df.checkedAt ? ` (checked ${df.checkedAt})` : "");
+    chip.hidden = false;
+    return;
+  }
+  // Zero counts, but can we still ASSERT them? A probe that succeeded once and
+  // then kept failing leaves a cached `behind: 0` that would render as "you are
+  // current" forever — the exact silence this ticket exists to remove, since
+  // origin/main may have moved while the fetch was failing (sol refute #1).
+  // Either an explicitly failing tick or a measurement older than the staleness
+  // budget downgrades us to the honest "unverified" state.
+  const measuredAt = df.checkedAt ? Date.parse(df.checkedAt) : NaN;
+  const tooOld = Number.isFinite(measuredAt) && Date.now() - measuredAt > DEPLOY_UNCONFIRMED_AFTER_MS;
+  if (df.staleProbeError || tooOld) {
+    chip.className = "deploy-chip d-unverified";
+    text.textContent = "deploy · unverified";
+    const agoMin = Number.isFinite(measuredAt) ? Math.round((Date.now() - measuredAt) / 60000) : null;
+    chip.title = "last real comparison" + (agoMin == null ? "" : ` ${agoMin} min ago`)
+      + (df.checkedAt ? ` (${df.checkedAt})` : "")
+      + " and it cannot be re-confirmed now"
+      + (df.staleProbeError ? `: ${df.staleProbeError}` : " — the freshness probe has stopped reporting")
+      + ". origin/main may have moved since; treat the board as unverified, not current.";
+    chip.hidden = false;
+    return;
+  }
+  // genuinely fresh, or a still-null read from before the first successful
+  // probe — never invent a chip when there is nothing honest to report
+  chip.hidden = true;
+}
+// first paint — the recurring poll (piggybacked on the tts-status interval,
+// near the bottom of this script) picks it up from here every 30s.
+fetch("/api/ping", { cache: "no-store" }).then((r) => r.json()).then((p) => renderDeployChip(p.deployFreshness)).catch(() => {});
 const ttsProbe = fetch("/api/tts/status").then((r) => r.json()).then((s) => {
   ttsAvailable = !!s.available;
   premiumConfigured = !!s.provider;
@@ -5562,6 +5883,13 @@ async function fetchSprint() {
   renderSprintSelector();
   renderTicker();
   fetchCoordination();
+  // ticket 86bb2qefh: sprintState just refreshed (this is the only source of
+  // `seats`) — re-run renderOrbit against the last fleet snapshot so the
+  // coordinator<->worker connector lines pick up newly-live or newly-exited
+  // seats without waiting for the next fleet tick. A no-op harmlessly
+  // recomputes fieldTop/fieldExtra/fieldPairs identically; orbRepaint (called
+  // inside renderOrbit) forces a static-mode redraw immediately.
+  if (snap) renderOrbit(snap);
 }
 
 // Live sprint coordination (scripts/sprint-coord.mjs via GET /api/coordination).
@@ -5622,7 +5950,15 @@ setInterval(() => {
     ttsProvider = s.provider || null;
     updateVoiceChip(s);
   }).catch(() => {});
+  // deploy-freshness (86bb3njak) — same piggyback: /api/ping is the cheap
+  // no-scan probe already polled elsewhere on error; this is its regular tick.
+  fetch("/api/ping", { cache: "no-store" }).then((r) => r.json()).then((p) => renderDeployChip(p.deployFreshness)).catch(() => {});
+  // dismiss-by-topic intent (86bb09xw7) — same piggyback so a request MODEL
+  // SHEPHERD wrote while the bay was closed still surfaces its count on the
+  // CLEANUP tab. Reading it applies nothing.
+  fetchPendingDismiss();
 }, 30000);
+fetchPendingDismiss();
 
 $("sprint-start")?.addEventListener("click", async () => {
   const input = $("sprint-id-input");
